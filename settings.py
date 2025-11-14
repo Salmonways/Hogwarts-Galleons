@@ -42,9 +42,9 @@ KEY_TRANSLATION = {
 # --- Fonts ---
 try:
     pygame.font.init()
-    FONT_TITLE = pygame.font.Font("assets/font.ttf", 72)
-    FONT_MEDIUM = pygame.font.Font("assets/font.ttf", 36)
-    FONT_SMALL = pygame.font.Font("assets/font.ttf", 24)
+    FONT_TITLE = pygame.font.Font("assets/font.ttf", 52)
+    FONT_MEDIUM = pygame.font.Font("assets/font.ttf", 20)
+    FONT_SMALL = pygame.font.Font("assets/font.ttf", 18)
     FONT_TINY = pygame.font.Font("assets/font.ttf", 16)
     FONT_LOG = pygame.font.Font("assets/font.ttf", 14)
 except IOError:

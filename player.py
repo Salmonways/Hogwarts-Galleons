@@ -1,14 +1,7 @@
 import pygame
 import random
 from settings import *
-
-# --- BUG 3 FIX: Add key translation ---
-KEY_TRANSLATION = {
-    "C": "Courage",
-    "L": "Loyalty",
-    "W": "Wisdom",
-    "A": "Ambitious"
-}
+from settings import KEY_TRANSLATION
 
 class Player:
     """Class to represent a player (human or AI)."""
@@ -42,10 +35,8 @@ class Player:
         """Helper to translate short keys (C, W) to full names (Courage, Wisdom)."""
         translated = {}
         for key, value in cost_dict.items():
-            if key in KEY_TRANSLATION:
-                translated[KEY_TRANSLATION[key]] = value
-            else:
-                translated[key] = value # Keep full names if they exist
+            full_name = KEY_TRANSLATION.get(key, key)
+            translated[full_name] = translated.get(full_name, 0) + value
         return translated
 
     def check_stats(self, cost_dict):
@@ -60,17 +51,24 @@ class Player:
         """Check if player has at least 'amount' of any stats combined."""
         return sum(self.stats.values()) >= amount
 
-    def remove_stats(self, stats_to_remove):
+    def remove_stats(self, stats_to_remove, force=False):
         """Remove stats from player (full names). Returns success and log message."""
         stats_to_remove = self._translate_cost(stats_to_remove)
-        if not self.check_stats(stats_to_remove):
+        
+        if not force and not self.check_stats(stats_to_remove):
             return False, "failed to pay (not enough stats)"
         
         log_msg = "paid "
         items = []
         for stat, value in stats_to_remove.items():
-            self.stats[stat] -= value
-            items.append(f"{value} {stat}")
+            if stat in self.stats:
+                paid_value = value
+                if not force:
+                    paid_value = min(self.stats[stat], value)
+                
+                self.stats[stat] -= paid_value
+                items.append(f"{paid_value} {stat}")
+
         log_msg += ", ".join(items)
         return True, log_msg
 
@@ -88,23 +86,14 @@ class Player:
         
     def get_random_stat(self, amount):
         """Removes and returns a dict of 'amount' random stats."""
-        # Find stats we actually have
-        available_stats = [stat for stat, count in self.stats.items() if count > 0]
-        if not available_stats:
-            return None
+        available_stats = ["Courage", "Loyalty", "Wisdom", "Ambitious"]
 
         stats_to_remove = {}
         for _ in range(amount):
-            if not available_stats: break # Stop if we run out
             stat_name = random.choice(available_stats)
             stats_to_remove[stat_name] = stats_to_remove.get(stat_name, 0) + 1
-            # We don't remove it from our internal pool yet, just from the 'available' list
-            # to avoid picking it again if we only have 1
-            if self.stats[stat_name] < stats_to_remove.get(stat_name, 0) + 1:
-                available_stats.remove(stat_name)
         
         return stats_to_remove
-
 
     def move(self, steps, is_teleport=False):
         """Move the player counter-clockwise and check for passing Start."""
@@ -112,7 +101,7 @@ class Player:
         passed_start = False
         
         if new_position < 0:
-            if not is_teleport: # GDD: "Not granted by teleports"
+            if not is_teleport:
                 passed_start = True
             
         self.position = new_position % len(BOARD_SPACES)
@@ -121,16 +110,15 @@ class Player:
     def move_to(self, position):
         """Teleport player to a specific space. Does not grant pass bonus."""
         self.position = position
-        # Teleporting does not grant pass bonus
         
     def get_rent(self, space_data, is_doubled=False):
         """Calculate rent based on GDD formula."""
         cost = self._translate_cost(space_data['cost'])
         total_required = sum(cost.values())
-        rent = total_required // 2 # Floor division
+        rent = total_required // 2
         if is_doubled:
             rent *= 2
-        return max(1, rent) # Rent is at least 1
+        return max(1, rent)
 
     def master_subject(self, space_index, space_data, log_panel, use_ravenclaw, use_slytherin):
         """Master a subject, pay cost, and gain VP."""

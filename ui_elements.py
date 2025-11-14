@@ -1,5 +1,6 @@
 import pygame
 from settings import *
+from settings import KEY_TRANSLATION
 
 # Helper function for wrapping text
 def draw_text_wrapped(surface, text, font, color, rect, center_align=False):
@@ -55,7 +56,8 @@ class Button:
             
         pygame.draw.rect(surface, self.current_color, self.rect, border_radius=10)
         
-        text_surf = self.text_font.render(self.text, True, COLOR_BLACK if not self.is_disabled else COLOR_LIGHT_GREY)
+        text_color = COLOR_BLACK if not self.is_disabled else COLOR_LIGHT_GREY
+        text_surf = self.text_font.render(self.text, True, text_color)
         text_rect = text_surf.get_rect(center=self.rect.center)
         surface.blit(text_surf, text_rect)
 
@@ -110,7 +112,7 @@ class Popup:
         surface.blit(title_surf, title_rect)
 
         msg_rect = pygame.Rect(self.x + 20, self.y + 80, self.width - 40, self.height - 150)
-        draw_text_wrapped(surface, self.message, FONT_SMALL, COLOR_WHITE, msg_rect)
+        draw_text_wrapped(surface, self.message, FONT_SMALL, COLOR_WHITE, msg_rect, center_align=True)
 
         self.close_button.draw(surface, mouse_pos)
 
@@ -124,7 +126,6 @@ class Popup:
             return "closed"
         return None
 
-# --- NEW POPUP FOR BUG 1 ---
 class MasterSubjectPopup(Popup):
     """Popup to confirm mastering a subject."""
     def __init__(self):
@@ -193,7 +194,7 @@ class MasterSubjectPopup(Popup):
             
         if self.back_button.handle_event(event):
             self.is_active = False
-            return "back" # Go back to action selection
+            return "back" 
         
         return None
 
@@ -202,31 +203,26 @@ class StatCollectPopup(Popup):
     def __init__(self, width=600, height=450):
         super().__init__("Collect Stats", "", width, height)
         
-        self.mode = "collect_choice" # 'collect_choice', 'gain', 'lose', 'pay', 'swap_give', 'swap_receive'
+        self.mode = "collect_choice" 
         self.total_to_choose = 0
         self.max_per_stat = 1
         self.allow_different = True
-        self.player_stats = {} # For "lose" mode
+        self.player_stats = {}
         
         self.current_selection = {}
         self.buttons = {}
-        self.confirm_button = Button(
-            self.x + width - 130, self.y + height - 60, 120, 50,
-            "Confirm", FONT_SMALL, COLOR_GREEN, COLOR_GOLD
-        )
-        self.back_button = Button(
-            self.x + 10, self.y + height - 60, 120, 50,
-            "Back", FONT_SMALL, COLOR_LIGHT_GREY, COLOR_GOLD
-        )
-        self.choice_2_same = Button(self.x + 50, self.y + 150, 240, 70, "2 of Same Stat", FONT_SMALL, COLOR_LIGHT_GREY, COLOR_GOLD)
-        self.choice_3_diff = Button(self.x + 310, self.y + 150, 240, 70, "3 Different Stats", FONT_SMALL, COLOR_LIGHT_GREY, COLOR_GOLD)
+        self.confirm_button = Button(self.x + width - 130, self.y + height - 60, 120, 50, "Confirm", FONT_SMALL, COLOR_GREEN, COLOR_GOLD)
+        self.back_button = Button(self.x + 10, self.y + height - 60, 120, 50, "Back", FONT_SMALL, COLOR_LIGHT_GREY, COLOR_GOLD)
+        
+        self.choice_2_same = Button(self.x + 50, self.y + 150, 240, 60, "2 of Same Stat", FONT_SMALL, COLOR_LIGHT_GREY, COLOR_GOLD)
+        self.choice_3_diff = Button(self.x + 310, self.y + 150, 240, 60, "3 Different Stats", FONT_SMALL, COLOR_LIGHT_GREY, COLOR_GOLD)
         
         self.stat_names = ["Courage", "Loyalty", "Wisdom", "Ambitious"]
-        self.y_offset = self.y + 150
+        self.stat_buttons_y = self.y + 140
         
     def _create_stat_buttons(self):
         self.buttons = {}
-        y_pos = self.y_offset
+        y_pos = self.stat_buttons_y
         for stat in self.stat_names:
             plus_btn = Button(self.x + self.width - 120, y_pos - 10, 40, 40, "+", FONT_MEDIUM, STAT_COLORS[stat], COLOR_GOLD)
             minus_btn = Button(self.x + self.width - 180, y_pos - 10, 40, 40, "-", FONT_MEDIUM, STAT_COLORS[stat], COLOR_GOLD)
@@ -242,22 +238,19 @@ class StatCollectPopup(Popup):
         if mode == "collect_choice":
             self.title = "Collect Stats"
             self.message = "Choose your collection method:"
-            self.y_offset = self.y + 150
         elif mode == "gain":
             self.title = f"Gain {amount} Stats"
             self.message = "Choose stats to gain:"
             self.total_to_choose = amount
             self.max_per_stat = amount
             self.allow_different = True
-            self.y_offset = self.y + 100
             self._create_stat_buttons()
         elif mode == "lose" or mode == "pay":
             self.title = f"Lose {amount} Stats" if mode == "lose" else f"Pay {amount} Stats"
-            self.message = "Choose stats to lose:"
+            self.message = "Choose stats to lose/pay:"
             self.total_to_choose = amount
             self.max_per_stat = amount
             self.allow_different = True
-            self.y_offset = self.y + 100
             self._create_stat_buttons()
         elif mode == "collect_2_same":
             self.title = "Gain 2 Same Stats"
@@ -265,7 +258,6 @@ class StatCollectPopup(Popup):
             self.total_to_choose = 2
             self.max_per_stat = 2
             self.allow_different = False
-            self.y_offset = self.y + 100
             self._create_stat_buttons()
         elif mode == "collect_3_diff":
             self.title = "Gain 3 Different Stats"
@@ -273,30 +265,28 @@ class StatCollectPopup(Popup):
             self.total_to_choose = 3
             self.max_per_stat = 1
             self.allow_different = True
-            self.y_offset = self.y + 100
             self._create_stat_buttons()
-        elif mode == "swap_give":
-            self.title = f"Give {amount} Stats"
-            self.message = "Choose stats to GIVE:"
+        elif mode == "swap_give" or mode == "swap_receive":
+            self.title = f"Give {amount} Stats" if mode == "swap_give" else f"Receive {amount} Stats"
+            self.message = "Choose stats to exchange:"
             self.total_to_choose = amount
             self.max_per_stat = amount
             self.allow_different = True
-            self.y_offset = self.y + 100
-            self._create_stat_buttons()
-        elif mode == "swap_receive":
-            self.title = f"Receive {amount} Stats"
-            self.message = "Choose stats to RECEIVE:"
-            self.total_to_choose = amount
-            self.max_per_stat = amount
-            self.allow_different = True
-            self.y_offset = self.y + 100
             self._create_stat_buttons()
             
     def draw(self, surface, mouse_pos):
         if not self.is_active: return
-        super().draw(surface, mouse_pos) # Draws bg, title, border
         
-        msg_rect = pygame.Rect(self.x + 20, self.y + 80, self.width - 40, 40)
+        overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 180))
+        surface.blit(overlay, (0, 0))
+        pygame.draw.rect(surface, COLOR_DARK_GREY, self.rect, border_radius=15)
+        pygame.draw.rect(surface, COLOR_GOLD, self.rect, 5, border_radius=15)
+        title_surf = FONT_MEDIUM.render(self.title, True, COLOR_GOLD)
+        title_rect = title_surf.get_rect(center=(self.rect.centerx, self.y + 40))
+        surface.blit(title_surf, title_rect)
+
+        msg_rect = pygame.Rect(self.x + 20, self.y + 80, self.width - 40, 60)
         draw_text_wrapped(surface, self.message, FONT_SMALL, COLOR_WHITE, msg_rect, center_align=True)
 
         if self.mode == "collect_choice":
@@ -304,7 +294,7 @@ class StatCollectPopup(Popup):
             self.choice_3_diff.draw(surface, mouse_pos)
             self.back_button.draw(surface, mouse_pos)
         else:
-            y_pos = self.y_offset
+            y_pos = self.stat_buttons_y
             for stat in self.stat_names:
                 stat_surf = FONT_SMALL.render(stat, True, STAT_COLORS[stat])
                 surface.blit(stat_surf, (self.x + 40, y_pos))
@@ -320,59 +310,56 @@ class StatCollectPopup(Popup):
             total_selected = sum(self.current_selection.values())
             self.confirm_button.is_disabled = total_selected != self.total_to_choose
             self.confirm_button.draw(surface, mouse_pos)
-            
-            # Show "Back" button for collect modes
-            if self.mode in ["collect_2_same", "collect_3_diff"]:
-                self.back_button.draw(surface, mouse_pos)
+            self.back_button.draw(surface, mouse_pos)
 
     def handle_event(self, event):
         if not self.is_active: return None
         
-        total_selected = sum(self.current_selection.values())
-        
-        if self.confirm_button.handle_event(event):
-            self.is_active = False
-            return {"type": "stats_chosen", "stats": self.current_selection, "correct": True} # 'correct' for quiz
-            
-        if self.back_button.handle_event(event):
-            if self.mode in ["collect_2_same", "collect_3_diff"]:
-                self.activate_mode("collect_choice")
-                return None # Don't close popup
-            else:
-                self.is_active = False
-                return "back" # Go back to action select
-
+        # BUG 4 & 6 FIX: Refactored event handling
         if self.mode == "collect_choice":
             if self.choice_2_same.handle_event(event):
                 self.activate_mode("collect_2_same")
+                return None # Stay in popup
             if self.choice_3_diff.handle_event(event):
                 self.activate_mode("collect_3_diff")
-        else:
-            # Handle stat buttons
+                return None # Stay in popup
+            if self.back_button.handle_event(event):
+                self.is_active = False
+                return "back" # Return to action phase
+        else: # In a stat selection mode
+            if self.confirm_button.handle_event(event):
+                if not self.confirm_button.is_disabled:
+                    self.is_active = False
+                    return {"type": "stats_chosen", "stats": self.current_selection}
+            
+            # If back button is clicked in a sub-menu, go to main choice menu
+            if self.back_button.handle_event(event):
+                if self.mode in ["collect_2_same", "collect_3_diff"]:
+                    self.activate_mode("collect_choice")
+                    return None # Stay in popup
+                else: # For all other modes (gain, pay, etc.), just close
+                    self.is_active = False
+                    return "closed"
+
+            # Handle stat button clicks
+            total_selected = sum(self.current_selection.values())
             for stat, btns in self.buttons.items():
                 if btns["plus"].handle_event(event):
                     current_count = self.current_selection.get(stat, 0)
-                    # Check total
-                    if total_selected < self.total_to_choose:
-                        # Check max per stat
-                        if current_count < self.max_per_stat:
-                            # Check availability for lose/pay modes
-                            if self.mode in ["lose", "pay", "swap_give"] and current_count >= self.player_stats.get(stat, 0):
-                                pass # Can't add more than you have
-                            else:
-                                # Check "different" rule
-                                if not self.allow_different and any(self.current_selection.values()):
-                                    if stat not in self.current_selection:
-                                        pass # Can't add a different stat
-                                    else:
-                                        self.current_selection[stat] = current_count + 1
-                                else:
-                                    self.current_selection[stat] = current_count + 1
-                                    
+                    if total_selected < self.total_to_choose and current_count < self.max_per_stat:
+                        # BUG 5 FIX: Remove stat check for 'pay' mode
+                        if self.mode in ["lose", "swap_give"] and current_count >= self.player_stats.get(stat, 0):
+                            continue # Don't allow losing more than you have
+                        
+                        if not self.allow_different and any(self.current_selection) and stat not in self.current_selection:
+                            continue # Enforce same stat
+                            
+                        self.current_selection[stat] = current_count + 1
+                                
                 if btns["minus"].handle_event(event):
                     current_count = self.current_selection.get(stat, 0)
                     if current_count > 0:
-                        self.current_selection[stat] = current_count - 1
+                        self.current_selection[stat] -= 1
                         if self.current_selection[stat] == 0:
                             del self.current_selection[stat]
         return None
@@ -397,7 +384,7 @@ class QuizPopup(Popup):
             
     def draw(self, surface, mouse_pos):
         if not self.is_active: return
-        super().draw(surface, mouse_pos) # Draws bg, title
+        super().draw(surface, mouse_pos)
         
         q_rect = pygame.Rect(self.x + 20, self.y + 80, self.width - 40, 60)
         draw_text_wrapped(surface, self.question.get("q", ""), FONT_SMALL, COLOR_WHITE, q_rect, center_align=True)
@@ -441,10 +428,17 @@ class ChoiceBonusPopup(Popup):
 
     def draw(self, surface, mouse_pos):
         if not self.is_active: return
-        # Draw base popup (bg, title, effect)
-        super().draw(surface, mouse_pos)
+        overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 180))
+        surface.blit(overlay, (0, 0))
+        pygame.draw.rect(surface, COLOR_DARK_GREY, self.rect, border_radius=15)
+        pygame.draw.rect(surface, COLOR_GOLD, self.rect, 5, border_radius=15)
+        title_surf = FONT_MEDIUM.render(self.title, True, COLOR_GOLD)
+        title_rect = title_surf.get_rect(center=(self.rect.centerx, self.y + 40))
+        surface.blit(title_surf, title_rect)
+        msg_rect = pygame.Rect(self.x + 20, self.y + 80, self.width - 40, self.height - 200)
+        draw_text_wrapped(surface, self.message, FONT_SMALL, COLOR_WHITE, msg_rect, center_align=True)
         
-        # Override buttons
         self.choice1_btn.draw(surface, mouse_pos)
         self.choice2_btn.draw(surface, mouse_pos)
         
@@ -478,7 +472,17 @@ class TargetPlayerPopup(Popup):
 
     def draw(self, surface, mouse_pos):
         if not self.is_active: return
-        super().draw(surface, mouse_pos)
+        overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 180))
+        surface.blit(overlay, (0, 0))
+        pygame.draw.rect(surface, COLOR_DARK_GREY, self.rect, border_radius=15)
+        pygame.draw.rect(surface, COLOR_GOLD, self.rect, 5, border_radius=15)
+        title_surf = FONT_MEDIUM.render(self.title, True, COLOR_GOLD)
+        title_rect = title_surf.get_rect(center=(self.rect.centerx, self.y + 40))
+        surface.blit(title_surf, title_rect)
+        msg_rect = pygame.Rect(self.x + 20, self.y + 80, self.width - 40, self.height - 200)
+        draw_text_wrapped(surface, self.message, FONT_SMALL, COLOR_WHITE, msg_rect, center_align=True)
+
         self.left_btn.draw(surface, mouse_pos)
         self.right_btn.draw(surface, mouse_pos)
         
@@ -499,7 +503,7 @@ class LogPanel:
         self.messages = []
         self.scroll_y = 0
         self.line_height = FONT_LOG.get_linesize()
-        self.max_lines_visible = self.rect.height // self.line_height
+        self.max_lines_visible = (self.rect.height - 10) // self.line_height
         
     def add_message(self, text, color=COLOR_WHITE):
         """Add a new message to the log."""
@@ -517,20 +521,20 @@ class LogPanel:
         wrapped_lines.append((current_line, color))
         
         self.messages.extend(wrapped_lines)
-        # Auto-scroll to bottom
         self.scroll_y = max(0, len(self.messages) - self.max_lines_visible)
 
     def draw(self, surface):
         """Draw the log messages in the panel."""
         log_surface = pygame.Surface(self.rect.size, pygame.SRCALPHA)
-        log_surface.fill((0, 0, 0, 0)) # Transparent
+        log_surface.fill((0, 0, 0, 0)) 
         
-        y_pos = 0
-        for i in range(self.scroll_y, len(self.messages)):
-            if y_pos >= self.rect.height:
+        y_pos = 5
+        visible_messages = self.messages[self.scroll_y : self.scroll_y + self.max_lines_visible]
+        
+        for text, color in visible_messages:
+            if y_pos >= self.rect.height - 5:
                 break
             
-            text, color = self.messages[i]
             line_surf = FONT_LOG.render(text, True, color)
             log_surface.blit(line_surf, (5, y_pos))
             y_pos += self.line_height
@@ -542,5 +546,4 @@ class LogPanel:
         if event.type == pygame.MOUSEWHEEL:
             if self.rect.collidepoint(pygame.mouse.get_pos()):
                 self.scroll_y -= event.y
-                # Clamp scroll
                 self.scroll_y = max(0, min(self.scroll_y, len(self.messages) - self.max_lines_visible))
