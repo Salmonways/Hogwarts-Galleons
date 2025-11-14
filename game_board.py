@@ -3,6 +3,13 @@ import pygame
 from settings import *
 from ui_elements import draw_text_wrapped
 
+# BUG 3 FIX: Create a new, smaller font for cell titles to avoid changing settings.py
+try:
+    FONT_CELL_TITLE = pygame.font.Font("assets/font.ttf", 16)
+except IOError:
+    print("Font file 'assets/font.ttf' not found. Using default font for cell titles.")
+    FONT_CELL_TITLE = pygame.font.Font(None, 16)
+
 
 class GameBoard:
     """Class to draw and manage the game board UI."""
