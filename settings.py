@@ -32,6 +32,15 @@ STAT_COLORS = {
     "Ambitious": COLOR_GREEN
 }
 
+CONFETTI_COLORS = [
+    COLOR_RED,
+    COLOR_YELLOW,
+    COLOR_BLUE,
+    COLOR_GREEN,
+    COLOR_GOLD,
+    COLOR_PURPLE
+]
+
 
 KEY_TRANSLATION = {
     "C": "Courage",
@@ -150,7 +159,7 @@ BONUS_CARDS = [
     {"title": "Library Pass", "effect": "Your next Subject purchase costs -1 W (min 0).", "type": "add_buff", "value": "library_pass"},
     {"title": "Felix Felicis", "effect": "On your next roll, choose the rolled value or 6.", "type": "add_buff", "value": "felix_felicis"},
     {"title": "Shield Charm", "effect": "Ignore the next Rent you would pay.", "type": "add_buff", "value": "shield_charm"},
-    {"title": "Study Session", "effect": "On your next Collect Stats, take +1 extra stat.", "type": "add_buff", "value": "study_session"},
+    {"title": "Study Session", "effect": "On your next Collect Stats, take +1 extra stat(any stat).", "type": "add_buff", "value": "study_session"},
     {"title": "House Duel", "effect": "You vs. chosen player: both roll; higher steals 1 random stat.", "type": "house_duel"},
     {"title": "Time-Turner", "effect": "On your next turn, after moving, you may take an extra action: Collect Stats (only).", "type": "add_buff", "value": "time_turner"},
 ]

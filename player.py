@@ -13,23 +13,28 @@ class Player:
         house_data = HOUSES[house_name]
         self.color = house_data["color"]
         self.ability_name = house_data["ability_name"]
-        self.ability_used = False
         
+        self.reset()
+
+    def reset(self):
+        """Resets all player stats and state for a new game."""
         self.stats = {
             "Courage": 0,
             "Loyalty": 0,
             "Wisdom": 0,
             "Ambitious": 0
         }
-        
         self.vp = 0
         self.position = 0
         self.owned_subjects = []
-        self.doubled_subjects = [] # For Conquer Subject
+        self.doubled_subjects = []
         self.skip_next_turn = False
         self.buffs = []
         self.pass_start_count = 0
-        self.turn_order = 0 # Will be set by Game
+        self.turn_order = 0
+        self.ability_used = False
+        self.passed_start_this_move = False
+
 
     def _translate_cost(self, cost_dict):
         """Helper to translate short keys (C, W) to full names (Courage, Wisdom)."""
@@ -62,12 +67,8 @@ class Player:
         items = []
         for stat, value in stats_to_remove.items():
             if stat in self.stats:
-                paid_value = value
-                if not force:
-                    paid_value = min(self.stats[stat], value)
-                
-                self.stats[stat] -= paid_value
-                items.append(f"{paid_value} {stat}")
+                self.stats[stat] -= value
+                items.append(f"{value} {stat}")
 
         log_msg += ", ".join(items)
         return True, log_msg
@@ -84,33 +85,63 @@ class Player:
         log_msg += ", ".join(items)
         return log_msg
         
-    def get_random_stat(self, amount):
-        """Removes and returns a dict of 'amount' random stats."""
-        available_stats = ["Courage", "Loyalty", "Wisdom", "Ambitious"]
+    def get_random_stat_to_steal(self):
+        """Returns the name of a random stat the player has > 0 of."""
+        available_stats = [stat for stat, value in self.stats.items() if value > 0]
+        if not available_stats:
+            return None
+        return random.choice(available_stats)
 
+    def get_random_stat(self, amount):
+        """Returns a dictionary of 'amount' random stats to be removed, prioritizing stats > 0."""
         stats_to_remove = {}
-        for _ in range(amount):
-            stat_name = random.choice(available_stats)
-            stats_to_remove[stat_name] = stats_to_remove.get(stat_name, 0) + 1
         
+        # Create a list of stats the player actually has
+        available_stats = []
+        for stat, value in self.stats.items():
+            available_stats.extend([stat] * value)
+
+        if not available_stats:
+            return {}
+
+        for _ in range(amount):
+            if not available_stats:
+                break
+            
+            chosen_stat = random.choice(available_stats)
+            stats_to_remove[chosen_stat] = stats_to_remove.get(chosen_stat, 0) + 1
+            available_stats.remove(chosen_stat)
+            
         return stats_to_remove
 
-    def move(self, steps, is_teleport=False):
-        """Move the player counter-clockwise and check for passing Start."""
-        new_position = self.position - steps
-        passed_start = False
+    def get_move_path(self, steps):
+        """Generate a list of space indices for the player to move through (counter-clockwise)."""
+        path = []
+        current_pos = self.position
+        self.passed_start_this_move = False
         
-        if new_position < 0:
-            if not is_teleport:
-                passed_start = True
-            
-        self.position = new_position % len(BOARD_SPACES)
-        return passed_start
+        num_spaces = len(BOARD_SPACES)
 
-    def move_to(self, position):
-        """Teleport player to a specific space. Does not grant pass bonus."""
-        self.position = position
+        for _ in range(steps):
+            # Move counter-clockwise
+            current_pos = (current_pos - 1 + num_spaces) % num_spaces
+            path.append(current_pos)
+            if current_pos == 0:
+                self.passed_start_this_move = True
         
+        self.position = path[-1] if path else self.position
+        return path
+
+    def move_to(self, position, no_pass_bonus=False):
+        """Teleport player to a specific space."""
+        self.position = position
+        self.passed_start_this_move = False # Teleporting never grants a pass bonus
+        if no_pass_bonus:
+            # This flag is specifically for cards like "Lost from Marauder's Map"
+            # to prevent the landing-on-start bonus.
+            self.buffs.append("no_start_bonus")
+
+
     def get_rent(self, space_data, is_doubled=False):
         """Calculate rent based on GDD formula."""
         cost = self._translate_cost(space_data['cost'])
@@ -120,16 +151,13 @@ class Player:
             rent *= 2
         return max(1, rent)
 
-    def master_subject(self, space_index, space_data, log_panel, use_ravenclaw, use_slytherin):
+    def master_subject(self, space_index, space_data, log_panel, use_ravenclaw, use_slytherin, final_cost):
         """Master a subject, pay cost, and gain VP."""
-        cost_dict = space_data['cost'].copy()
+        success, log_msg_cost = self.remove_stats(final_cost)
         
-        if use_ravenclaw and "W" in cost_dict:
-            cost_dict["W"] = max(0, cost_dict["W"] - 1)
+        if use_ravenclaw:
             log_panel.add_message(f"{self.house_name} used Wisdom Insight!", self.color)
             
-        success, log_msg = self.remove_stats(cost_dict)
-        
         self.owned_subjects.append(space_index)
         self.vp += space_data['vp']
         log_msg_vp = f"mastered {space_data['name']} and gained {space_data['vp']} VP!"
@@ -138,7 +166,7 @@ class Player:
             self.vp += 1
             log_panel.add_message(f"{self.house_name} used Ambition's Edge for +1 VP!", self.color)
             
-        return f"{log_msg} and {log_msg_vp}"
+        return f"{log_msg_cost} and {log_msg_vp}"
 
     def get_adjacent_players(self, all_players):
         """Find the players to the left and right in turn order."""

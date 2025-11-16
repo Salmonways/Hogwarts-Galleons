@@ -1,4 +1,6 @@
 import pygame
+import random
+import math
 from settings import *
 from settings import KEY_TRANSLATION
 
@@ -11,16 +13,27 @@ def draw_text_wrapped(surface, text, font, color, rect, center_align=False):
     
     for word in words:
         test_line = current_line + word + " "
+        # Strip leading space for the first word on a new line
+        if not current_line and test_line.startswith(' '):
+            test_line = test_line[1:]
+
         test_surf = font.render(test_line, True, color)
         if test_surf.get_width() > rect.width:
-            lines.append(current_line)
+            lines.append(current_line.strip())
             current_line = word + " "
         else:
             current_line = test_line
             
-    lines.append(current_line)
+    lines.append(current_line.strip())
     
     y_offset = rect.y
+    line_height = font.get_linesize()
+    
+    # Optional: vertically center the block of text
+    total_height = len(lines) * line_height
+    if center_align and total_height < rect.height:
+        y_offset += (rect.height - total_height) / 2
+
     for i, line in enumerate(lines):
         line_surf = font.render(line, True, color)
         if center_align:
@@ -28,17 +41,18 @@ def draw_text_wrapped(surface, text, font, color, rect, center_align=False):
         else:
             x_pos = rect.x
         surface.blit(line_surf, (x_pos, y_offset))
-        y_offset += font.get_linesize()
+        y_offset += line_height
 
 class Button:
     """A clickable button class."""
-    def __init__(self, x, y, width, height, text, text_font, base_color, hover_color, disabled_color=COLOR_DARK_GREY):
+    def __init__(self, x, y, width, height, text, text_font, base_color, hover_color, disabled_color=COLOR_DARK_GREY, text_color=COLOR_BLACK):
         self.rect = pygame.Rect(x, y, width, height)
         self.text = text
         self.text_font = text_font
         self.base_color = base_color
         self.hover_color = hover_color
         self.disabled_color = disabled_color
+        self.text_color = text_color
         self.current_color = base_color
         self.is_hovered = False
         self.is_disabled = False
@@ -56,7 +70,7 @@ class Button:
             
         pygame.draw.rect(surface, self.current_color, self.rect, border_radius=10)
         
-        text_color = COLOR_BLACK if not self.is_disabled else COLOR_LIGHT_GREY
+        text_color = self.text_color if not self.is_disabled else COLOR_LIGHT_GREY
         text_surf = self.text_font.render(self.text, True, text_color)
         text_rect = text_surf.get_rect(center=self.rect.center)
         surface.blit(text_surf, text_rect)
@@ -70,6 +84,73 @@ class Button:
             if self.is_hovered and event.button == 1:
                 return True
         return False
+
+class HouseSelectionUI:
+    """Manages the entire House Selection screen UI and logic."""
+    def __init__(self, house_images):
+        self.house_images = house_images
+        self.house_list = list(HOUSES.keys())
+        self.house_select_index = 0
+
+        self.background_rect = pygame.Rect(0, 0, 700, 650)
+        self.background_rect.center = (SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2)
+
+        button_y = self.background_rect.bottom - 70
+        self.select_left_button = Button(self.background_rect.centerx - 250, button_y, 50, 50, "<", FONT_MEDIUM, COLOR_LIGHT_GREY, COLOR_GOLD)
+        self.select_right_button = Button(self.background_rect.centerx + 200, button_y, 50, 50, ">", FONT_MEDIUM, COLOR_LIGHT_GREY, COLOR_GOLD)
+        self.confirm_house_button = Button(self.background_rect.centerx - 150, button_y, 300, 60, "Choose This House", FONT_MEDIUM, COLOR_GREEN, COLOR_WHITE)
+        self.back_button = Button(20, SCREEN_HEIGHT - 70, 150, 50, "Back to Menu", FONT_SMALL, COLOR_LIGHT_GREY, COLOR_GOLD)
+
+    def draw(self, surface, mouse_pos):
+        # Draw grey rounded background
+        s = pygame.Surface(self.background_rect.size, pygame.SRCALPHA)
+        s.fill((*COLOR_DARK_GREY, 220))
+        pygame.draw.rect(s, (*COLOR_DARK_GREY, 220), s.get_rect(), border_radius=20)
+        surface.blit(s, self.background_rect.topleft)
+
+        title_surf = FONT_TITLE.render("Choose Your House", True, COLOR_GOLD)
+        title_rect = title_surf.get_rect(center=(self.background_rect.centerx, self.background_rect.top + 50))
+        surface.blit(title_surf, title_rect)
+
+        house_name = self.house_list[self.house_select_index]
+        house_data = HOUSES[house_name]
+
+        # House Icon
+        if self.house_images[house_name]:
+            img = self.house_images[house_name]
+            img_rect = img.get_rect(center=(self.background_rect.centerx, self.background_rect.top + 180))
+            surface.blit(img, img_rect)
+
+        # House Title
+        house_title_surf = FONT_MEDIUM.render(house_name, True, house_data["color"])
+        house_title_rect = house_title_surf.get_rect(center=(self.background_rect.centerx, self.background_rect.top + 310))
+        surface.blit(house_title_surf, house_title_rect)
+
+        # Description
+        desc_text = f"House Unique Ability: {house_data['ability_desc']}"
+        desc_rect = pygame.Rect(0, 0, self.background_rect.width - 100, 120)
+        desc_rect.center = (self.background_rect.centerx, self.background_rect.top + 420)
+        draw_text_wrapped(surface, desc_text, FONT_SMALL, COLOR_WHITE, desc_rect, center_align=True)
+
+        # Update confirm button color
+        self.confirm_house_button.base_color = house_data["color"]
+        self.confirm_house_button.text_color = COLOR_BLACK if house_name != "Hufflepuff" else COLOR_WHITE
+
+        self.select_left_button.draw(surface, mouse_pos)
+        self.select_right_button.draw(surface, mouse_pos)
+        self.confirm_house_button.draw(surface, mouse_pos)
+        self.back_button.draw(surface, mouse_pos)
+
+    def handle_event(self, event):
+        if self.select_left_button.handle_event(event):
+            self.house_select_index = (self.house_select_index - 1) % len(self.house_list)
+        if self.select_right_button.handle_event(event):
+            self.house_select_index = (self.house_select_index + 1) % len(self.house_list)
+        if self.confirm_house_button.handle_event(event):
+            return {"type": "confirm", "house": self.house_list[self.house_select_index]}
+        if self.back_button.handle_event(event):
+            return {"type": "back"}
+        return None
 
 class Popup:
     """A generic popup window."""
@@ -121,50 +202,52 @@ class Popup:
         if not self.is_active:
             return None
         
+        # Prevent clicks outside the popup from propagating
+        if event.type == pygame.MOUSEBUTTONDOWN and not self.rect.collidepoint(event.pos):
+            return None # Consume the event
+
         if self.close_button.handle_event(event):
             self.is_active = False
             return "closed"
         return None
 
 class MasterSubjectPopup(Popup):
-    """Popup to confirm mastering a subject."""
+    """Popup to confirm mastering a subject with discount options."""
     def __init__(self):
-        super().__init__("Master Subject", "", width=500, height=350)
+        super().__init__("Master Subject", "", width=500, height=400)
         
-        self.confirm_button = Button(
-            self.x + self.width - 130, self.y + self.height - 60, 120, 50,
-            "Confirm", FONT_SMALL, COLOR_GREEN, COLOR_GOLD
-        )
-        self.back_button = Button(
-            self.x + 10, self.y + self.height - 60, 120, 50,
-            "Back", FONT_SMALL, COLOR_LIGHT_GREY, COLOR_GOLD
-        )
+        self.confirm_button = Button(self.x + self.width - 130, self.y + self.height - 60, 120, 50, "Pay Full", FONT_SMALL, COLOR_GREEN, COLOR_GOLD)
+        self.back_button = Button(self.x + 10, self.y + self.height - 60, 120, 50, "Back", FONT_SMALL, COLOR_LIGHT_GREY, COLOR_GOLD)
+        
+        self.ravenclaw_button = None
+        self.library_button = None
         self.cost = {}
         self.vp = 0
 
-    def activate(self, subject_name, cost, vp):
+    def activate(self, subject_name, cost, vp, ravenclaw_available, library_pass_available):
         self.title = f"Master {subject_name}?"
         self.cost = cost
         self.vp = vp
         self.is_active = True
 
+        y_pos = self.y + self.height - 120
+        if ravenclaw_available:
+            self.ravenclaw_button = Button(self.x + 30, y_pos, self.width - 60, 50, "Use Ravenclaw Ability (-1 Wisdom)", FONT_SMALL, COLOR_BLUE, COLOR_WHITE)
+            y_pos -= 60
+        else:
+            self.ravenclaw_button = None
+            
+        if library_pass_available:
+            self.library_button = Button(self.x + 30, y_pos, self.width - 60, 50, "Use Library Pass (-1 Wisdom)", FONT_SMALL, COLOR_PURPLE, COLOR_WHITE)
+        else:
+            self.library_button = None
+
     def draw(self, surface, mouse_pos):
-        if not self.is_active:
-            return
-
-        overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
-        overlay.fill((0, 0, 0, 180))
-        surface.blit(overlay, (0, 0))
-
-        pygame.draw.rect(surface, COLOR_DARK_GREY, self.rect, border_radius=15)
-        pygame.draw.rect(surface, COLOR_GOLD, self.rect, 5, border_radius=15)
-
-        title_surf = FONT_MEDIUM.render(self.title, True, COLOR_GOLD)
-        title_rect = title_surf.get_rect(center=(self.rect.centerx, self.y + 40))
-        surface.blit(title_surf, title_rect)
+        if not self.is_active: return
+        super().draw(surface, mouse_pos) # Draws background, title, border
 
         y_offset = self.y + 100
-        cost_title = FONT_SMALL.render("Cost:", True, COLOR_WHITE)
+        cost_title = FONT_SMALL.render("Base Cost:", True, COLOR_WHITE)
         surface.blit(cost_title, (self.x + 40, y_offset))
         y_offset += 40
         
@@ -183,18 +266,27 @@ class MasterSubjectPopup(Popup):
 
         self.confirm_button.draw(surface, mouse_pos)
         self.back_button.draw(surface, mouse_pos)
+        if self.ravenclaw_button: self.ravenclaw_button.draw(surface, mouse_pos)
+        if self.library_button: self.library_button.draw(surface, mouse_pos)
 
     def handle_event(self, event):
-        if not self.is_active:
-            return None
+        if not self.is_active: return None
         
+        if event.type == pygame.MOUSEBUTTONDOWN and not self.rect.collidepoint(event.pos):
+            return None
+
         if self.confirm_button.handle_event(event):
             self.is_active = False
-            return {"type": "master_subject_confirm"}
-            
+            return {"type": "master_subject_confirm", "choice": "full_price"}
         if self.back_button.handle_event(event):
             self.is_active = False
-            return "back" 
+            return "back"
+        if self.ravenclaw_button and self.ravenclaw_button.handle_event(event):
+            self.is_active = False
+            return {"type": "master_subject_confirm", "choice": "ravenclaw"}
+        if self.library_button and self.library_button.handle_event(event):
+            self.is_active = False
+            return {"type": "master_subject_confirm", "choice": "library"}
         
         return None
 
@@ -206,8 +298,8 @@ class StatCollectPopup(Popup):
         self.mode = "collect_choice" 
         self.total_to_choose = 0
         self.max_per_stat = 1
-        self.allow_different = True
         self.player_stats = {}
+        self.force_allow = False
         
         self.current_selection = {}
         self.buttons = {}
@@ -229,51 +321,35 @@ class StatCollectPopup(Popup):
             self.buttons[stat] = {"plus": plus_btn, "minus": minus_btn}
             y_pos += 50
 
-    def activate_mode(self, mode, amount=0, player_stats=None):
+    def activate_mode(self, mode, amount=0, player_stats=None, force_allow=False, max_per_stat=None):
         self.is_active = True
         self.mode = mode
         self.current_selection = {}
         self.player_stats = player_stats if player_stats else {}
+        self.force_allow = force_allow
         
         if mode == "collect_choice":
             self.title = "Collect Stats"
             self.message = "Choose your collection method:"
         elif mode == "gain":
-            self.title = f"Gain {amount} Stats"
-            self.message = "Choose stats to gain:"
+            self.title = f"Gain Exactly {amount} Stats"
+            self.message = "Choose any mix of stats to gain:"
             self.total_to_choose = amount
-            self.max_per_stat = amount
-            self.allow_different = True
+            self.max_per_stat = max_per_stat if max_per_stat is not None else amount
             self._create_stat_buttons()
-        elif mode == "lose" or mode == "pay":
-            self.title = f"Lose {amount} Stats" if mode == "lose" else f"Pay {amount} Stats"
-            self.message = "Choose stats to lose/pay:"
+        elif mode == "pay" or mode == "lose":
+            self.title = f"Pay Exactly {amount} Stats" if mode == "pay" else f"Lose Exactly {amount} Stats"
+            self.message = "Choose stats to pay:" if mode == "pay" else "Choose stats to lose:"
             self.total_to_choose = amount
-            self.max_per_stat = amount
-            self.allow_different = True
+            self.max_per_stat = max_per_stat if max_per_stat is not None else amount
             self._create_stat_buttons()
-        elif mode == "collect_2_same":
-            self.title = "Gain 2 Same Stats"
-            self.message = "Choose 2 of one stat:"
-            self.total_to_choose = 2
-            self.max_per_stat = 2
-            self.allow_different = False
-            self._create_stat_buttons()
-        elif mode == "collect_3_diff":
-            self.title = "Gain 3 Different Stats"
-            self.message = "Choose 3 different stats:"
-            self.total_to_choose = 3
-            self.max_per_stat = 1
-            self.allow_different = True
-            self._create_stat_buttons()
-        elif mode == "swap_give" or mode == "swap_receive":
-            self.title = f"Give {amount} Stats" if mode == "swap_give" else f"Receive {amount} Stats"
-            self.message = "Choose stats to exchange:"
+        else:
+            self.title = "Stat Selection"
+            self.message = f"Choose {amount} stats."
             self.total_to_choose = amount
-            self.max_per_stat = amount
-            self.allow_different = True
+            self.max_per_stat = max_per_stat if max_per_stat is not None else amount
             self._create_stat_buttons()
-            
+
     def draw(self, surface, mouse_pos):
         if not self.is_active: return
         
@@ -315,45 +391,41 @@ class StatCollectPopup(Popup):
     def handle_event(self, event):
         if not self.is_active: return None
         
-        # BUG 4 & 6 FIX: Refactored event handling
+        if event.type == pygame.MOUSEBUTTONDOWN and not self.rect.collidepoint(event.pos):
+            return None
+
         if self.mode == "collect_choice":
             if self.choice_2_same.handle_event(event):
-                self.activate_mode("collect_2_same")
-                return None # Stay in popup
+                self.activate_mode("gain", amount=2, max_per_stat=2)
+                return None
             if self.choice_3_diff.handle_event(event):
-                self.activate_mode("collect_3_diff")
-                return None # Stay in popup
+                self.activate_mode("gain", amount=3, max_per_stat=1)
+                return None
             if self.back_button.handle_event(event):
                 self.is_active = False
-                return "back" # Return to action phase
-        else: # In a stat selection mode
+                return "back"
+        else:
             if self.confirm_button.handle_event(event):
                 if not self.confirm_button.is_disabled:
                     self.is_active = False
                     return {"type": "stats_chosen", "stats": self.current_selection}
             
-            # If back button is clicked in a sub-menu, go to main choice menu
             if self.back_button.handle_event(event):
-                if self.mode in ["collect_2_same", "collect_3_diff"]:
+                # If we are in a sub-mode of 'gain', go back to the main choice.
+                if self.mode == "gain":
                     self.activate_mode("collect_choice")
-                    return None # Stay in popup
-                else: # For all other modes (gain, pay, etc.), just close
+                    return None
+                else: # For 'pay' or other modes, just close.
                     self.is_active = False
-                    return "closed"
+                    return "back"
 
-            # Handle stat button clicks
             total_selected = sum(self.current_selection.values())
             for stat, btns in self.buttons.items():
                 if btns["plus"].handle_event(event):
                     current_count = self.current_selection.get(stat, 0)
                     if total_selected < self.total_to_choose and current_count < self.max_per_stat:
-                        # BUG 5 FIX: Remove stat check for 'pay' mode
-                        if self.mode in ["lose", "swap_give"] and current_count >= self.player_stats.get(stat, 0):
-                            continue # Don't allow losing more than you have
-                        
-                        if not self.allow_different and any(self.current_selection) and stat not in self.current_selection:
-                            continue # Enforce same stat
-                            
+                        if self.mode == "pay" and not self.force_allow and current_count >= self.player_stats.get(stat, 0):
+                            continue
                         self.current_selection[stat] = current_count + 1
                                 
                 if btns["minus"].handle_event(event):
@@ -395,6 +467,9 @@ class QuizPopup(Popup):
     def handle_event(self, event):
         if not self.is_active: return None
         
+        if event.type == pygame.MOUSEBUTTONDOWN and not self.rect.collidepoint(event.pos):
+            return None
+
         for i, btn in enumerate(self.answer_buttons):
             if btn.handle_event(event):
                 self.is_active = False
@@ -409,6 +484,10 @@ class BonusCardPopup(Popup):
     
     def handle_event(self, event):
         if not self.is_active: return None
+        
+        if event.type == pygame.MOUSEBUTTONDOWN and not self.rect.collidepoint(event.pos):
+            return None
+
         if self.close_button.handle_event(event):
             self.is_active = False
             return "bonus_simple_closed"
@@ -428,22 +507,16 @@ class ChoiceBonusPopup(Popup):
 
     def draw(self, surface, mouse_pos):
         if not self.is_active: return
-        overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
-        overlay.fill((0, 0, 0, 180))
-        surface.blit(overlay, (0, 0))
-        pygame.draw.rect(surface, COLOR_DARK_GREY, self.rect, border_radius=15)
-        pygame.draw.rect(surface, COLOR_GOLD, self.rect, 5, border_radius=15)
-        title_surf = FONT_MEDIUM.render(self.title, True, COLOR_GOLD)
-        title_rect = title_surf.get_rect(center=(self.rect.centerx, self.y + 40))
-        surface.blit(title_surf, title_rect)
-        msg_rect = pygame.Rect(self.x + 20, self.y + 80, self.width - 40, self.height - 200)
-        draw_text_wrapped(surface, self.message, FONT_SMALL, COLOR_WHITE, msg_rect, center_align=True)
-        
+        super().draw(surface, mouse_pos)
         self.choice1_btn.draw(surface, mouse_pos)
         self.choice2_btn.draw(surface, mouse_pos)
         
     def handle_event(self, event):
         if not self.is_active: return None
+        
+        if event.type == pygame.MOUSEBUTTONDOWN and not self.rect.collidepoint(event.pos):
+            return None
+
         if self.choice1_btn.handle_event(event):
             self.is_active = False
             return {"type": "bonus_choice", "choice": "choice1"}
@@ -453,47 +526,90 @@ class ChoiceBonusPopup(Popup):
         return None
         
 class TargetPlayerPopup(Popup):
-    """A bonus card popup to target left or right player."""
-    def __init__(self, width=500, height=350):
-        super().__init__("Bonus!", "", width, height)
-        self.p_left = None
-        self.p_right = None
-        self.left_btn = Button(self.x + 30, self.y + height - 120, 200, 70, "Left Player", FONT_SMALL, COLOR_LIGHT_GREY, COLOR_GOLD)
-        self.right_btn = Button(self.x + width - 230, self.y + height - 120, 200, 70, "Right Player", FONT_SMALL, COLOR_LIGHT_GREY, COLOR_GOLD)
+    """A bonus card popup to target other players."""
+    def __init__(self, width=500, height=400):
+        super().__init__("Choose a Target", "", width, height)
+        self.targets = []
+        self.target_buttons = []
 
-    def activate(self, title, effect, p_left, p_right):
+    def activate(self, title, effect, targets):
         super().activate(title, effect)
-        self.p_left = p_left
-        self.p_right = p_right
-        self.left_btn.text = f"Left: {p_left.house_name}"
-        self.right_btn.text = f"Right: {p_right.house_name}"
-        self.left_btn.base_color = p_left.color
-        self.right_btn.base_color = p_right.color
+        self.targets = targets
+        self.target_buttons = []
+        y_pos = self.y + 200
+        for p in self.targets:
+            btn = Button(self.x + 50, y_pos, self.width - 100, 50, p.house_name, FONT_SMALL, p.color, COLOR_WHITE)
+            self.target_buttons.append(btn)
+            y_pos += 60
 
     def draw(self, surface, mouse_pos):
         if not self.is_active: return
-        overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
-        overlay.fill((0, 0, 0, 180))
-        surface.blit(overlay, (0, 0))
-        pygame.draw.rect(surface, COLOR_DARK_GREY, self.rect, border_radius=15)
-        pygame.draw.rect(surface, COLOR_GOLD, self.rect, 5, border_radius=15)
-        title_surf = FONT_MEDIUM.render(self.title, True, COLOR_GOLD)
-        title_rect = title_surf.get_rect(center=(self.rect.centerx, self.y + 40))
-        surface.blit(title_surf, title_rect)
-        msg_rect = pygame.Rect(self.x + 20, self.y + 80, self.width - 40, self.height - 200)
-        draw_text_wrapped(surface, self.message, FONT_SMALL, COLOR_WHITE, msg_rect, center_align=True)
-
-        self.left_btn.draw(surface, mouse_pos)
-        self.right_btn.draw(surface, mouse_pos)
+        super().draw(surface, mouse_pos)
+        for btn in self.target_buttons:
+            btn.draw(surface, mouse_pos)
         
     def handle_event(self, event):
         if not self.is_active: return None
-        if self.left_btn.handle_event(event):
+        
+        if event.type == pygame.MOUSEBUTTONDOWN and not self.rect.collidepoint(event.pos):
+            return None
+
+        for i, btn in enumerate(self.target_buttons):
+            if btn.handle_event(event):
+                self.is_active = False
+                return {"type": "bonus_target", "target": self.targets[i]}
+        return None
+
+class GameOverPopup(Popup):
+    """Popup to display final scores and offer rematch."""
+    def __init__(self):
+        super().__init__("Game Over!", "", width=600, height=500)
+        self.scores = []
+        self.rematch_button = Button(self.x + self.width - 160, self.y + self.height - 70, 150, 60, "Rematch", FONT_SMALL, COLOR_GREEN, COLOR_GOLD)
+        self.menu_button = Button(self.x + 10, self.y + self.height - 70, 150, 60, "Main Menu", FONT_SMALL, COLOR_LIGHT_GREY, COLOR_GOLD)
+
+    def activate(self, scores):
+        self.is_active = True
+        self.scores = scores
+
+    def draw(self, surface, mouse_pos):
+        if not self.is_active: return
+        super().draw(surface, mouse_pos)
+
+        y_offset = self.y + 100
+        for i, score_data in enumerate(self.scores):
+            player = score_data['player']
+            rank_text = f"{i+1}."
+            name_text = f"{player.house_name}"
+            score_text = f"{score_data['total']} PTS"
+            details_text = f"(VP: {score_data['vp']} + Stats: {score_data['stats']})"
+
+            rank_surf = FONT_MEDIUM.render(rank_text, True, COLOR_GOLD)
+            name_surf = FONT_MEDIUM.render(name_text, True, player.color)
+            score_surf = FONT_MEDIUM.render(score_text, True, COLOR_WHITE)
+            details_surf = FONT_SMALL.render(details_text, True, COLOR_LIGHT_GREY)
+
+            surface.blit(rank_surf, (self.x + 30, y_offset))
+            surface.blit(name_surf, (self.x + 80, y_offset))
+            surface.blit(score_surf, (self.x + 350, y_offset))
+            surface.blit(details_surf, (self.x + 80, y_offset + 35))
+            y_offset += 80
+
+        self.rematch_button.draw(surface, mouse_pos)
+        self.menu_button.draw(surface, mouse_pos)
+
+    def handle_event(self, event):
+        if not self.is_active: return None
+        
+        if event.type == pygame.MOUSEBUTTONDOWN and not self.rect.collidepoint(event.pos):
+            return None
+
+        if self.rematch_button.handle_event(event):
             self.is_active = False
-            return {"type": "bonus_target", "target": self.p_left}
-        if self.right_btn.handle_event(event):
+            return {"type": "game_over_choice", "choice": "rematch"}
+        if self.menu_button.handle_event(event):
             self.is_active = False
-            return {"type": "bonus_target", "target": self.p_right}
+            return {"type": "game_over_choice", "choice": "main_menu"}
         return None
 
 class LogPanel:
@@ -506,7 +622,8 @@ class LogPanel:
         self.max_lines_visible = (self.rect.height - 10) // self.line_height
         
     def add_message(self, text, color=COLOR_WHITE):
-        """Add a new message to the log."""
+        """Add a new message to the log and print to terminal."""
+        print(f"LOG: {text}")
         wrapped_lines = []
         words = text.split(' ')
         current_line = ""
@@ -523,18 +640,23 @@ class LogPanel:
         self.messages.extend(wrapped_lines)
         self.scroll_y = max(0, len(self.messages) - self.max_lines_visible)
 
+    def clear(self):
+        self.messages = []
+        self.scroll_y = 0
+
     def draw(self, surface):
         """Draw the log messages in the panel."""
         log_surface = pygame.Surface(self.rect.size, pygame.SRCALPHA)
         log_surface.fill((0, 0, 0, 0)) 
         
         y_pos = 5
+        if self.scroll_y + self.max_lines_visible > len(self.messages):
+            self.scroll_y = max(0, len(self.messages) - self.max_lines_visible)
+
         visible_messages = self.messages[self.scroll_y : self.scroll_y + self.max_lines_visible]
         
         for text, color in visible_messages:
-            if y_pos >= self.rect.height - 5:
-                break
-            
+            if y_pos >= self.rect.height - 5: break
             line_surf = FONT_LOG.render(text, True, color)
             log_surface.blit(line_surf, (5, y_pos))
             y_pos += self.line_height
@@ -547,3 +669,179 @@ class LogPanel:
             if self.rect.collidepoint(pygame.mouse.get_pos()):
                 self.scroll_y -= event.y
                 self.scroll_y = max(0, min(self.scroll_y, len(self.messages) - self.max_lines_visible))
+
+class Particle:
+    """A single particle for effects like confetti."""
+    def __init__(self, x, y, color):
+        self.x = x
+        self.y = y
+        self.color = color
+        self.vx = random.uniform(-200, 200)
+        self.vy = random.uniform(-400, -100)
+        self.gravity = 800
+        self.lifetime = random.uniform(0.5, 1.5)
+        self.size = random.randint(3, 7)
+
+    def update(self, dt):
+        self.vy += self.gravity * dt
+        self.x += self.vx * dt
+        self.y += self.vy * dt
+        self.lifetime -= dt
+
+    def draw(self, surface):
+        pygame.draw.rect(surface, self.color, (self.x, self.y, self.size, self.size))
+
+
+CONFETTI_COLORS = [house['color'] for house in HOUSES.values()]
+
+
+class DiceAnimation:
+    """Handles the dice rolling animation."""
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+        self.anim_type = "DICE"
+        self.is_finished = True
+        self.particles = []
+
+    def start(self, d1, d2):
+        self.is_finished = False
+        self.d1_final = d1
+        self.d2_final = d2
+        self.total = d1 + d2
+        self.duration = 2.0
+        self.timer = 0
+        
+        self.d1_timer = 0.5
+        self.d2_timer = 1.0
+        self.total_timer = 1.5
+        self.confetti_timer = 1.55
+
+        self.d1_val, self.d2_val, self.total_val = 0, 0, 0
+        self.vibrate_offset = 0
+        self.particles = []
+
+    def update(self, dt):
+        if self.is_finished: return
+        self.timer += dt
+
+        self.vibrate_offset = random.randint(-2, 2) if self.timer < self.duration - 0.2 else 0
+
+        if self.timer < self.d1_timer: self.d1_val = random.randint(1, 6)
+        else: self.d1_val = self.d1_final
+        
+        if self.timer < self.d2_timer: self.d2_val = random.randint(1, 6)
+        else: self.d2_val = self.d2_final
+
+        if self.timer >= self.total_timer: self.total_val = self.total
+        
+        if self.confetti_timer <= self.timer < self.confetti_timer + 0.1:
+            for _ in range(50):
+                self.particles.append(Particle(self.x + 180, self.y + 15, random.choice(CONFETTI_COLORS)))
+
+        for p in self.particles: p.update(dt)
+        self.particles = [p for p in self.particles if p.lifetime > 0]
+
+        if self.timer >= self.duration:
+            self.is_finished = True
+
+    def draw(self, surface):
+        if self.is_finished: return
+        
+        roll_text = "Roll:"
+        d1_text = f"{self.d1_val}"
+        plus_text = "+"
+        d2_text = f"{self.d2_val}"
+        eq_text = "="
+        total_text = f"{self.total_val}"
+
+        x_offset = self.x
+        
+        roll_surf = FONT_SMALL.render(roll_text, True, COLOR_WHITE)
+        surface.blit(roll_surf, (x_offset, self.y + self.vibrate_offset))
+        x_offset += roll_surf.get_width() + 10
+
+        d1_surf = FONT_SMALL.render(d1_text, True, COLOR_WHITE)
+        surface.blit(d1_surf, (x_offset, self.y))
+        x_offset += d1_surf.get_width() + 10
+
+        if self.timer >= self.d1_timer:
+            plus_surf = FONT_SMALL.render(plus_text, True, COLOR_WHITE)
+            surface.blit(plus_surf, (x_offset, self.y))
+            x_offset += plus_surf.get_width() + 10
+
+        if self.timer >= self.d1_timer:
+            d2_surf = FONT_SMALL.render(d2_text, True, COLOR_WHITE)
+            surface.blit(d2_surf, (x_offset, self.y))
+            x_offset += d2_surf.get_width() + 10
+
+        if self.timer >= self.d2_timer:
+            eq_surf = FONT_SMALL.render(eq_text, True, COLOR_WHITE)
+            surface.blit(eq_surf, (x_offset, self.y))
+            x_offset += eq_surf.get_width() + 10
+
+        if self.timer >= self.total_timer:
+            total_surf = FONT_SMALL.render(total_text, True, COLOR_GOLD)
+            surface.blit(total_surf, (x_offset, self.y))
+
+        for p in self.particles: p.draw(surface)
+
+class PlayerToken:
+    """Manages the animation and drawing of a single player's token."""
+    def __init__(self, player, space_rects):
+        self.player = player
+        self.space_rects = space_rects
+        self.anim_type = "TOKEN_MOVE"
+        self.is_finished = True
+        
+        self.pixel_pos = pygame.Vector2(self.space_rects[self.player.position].center)
+        self.move_path = []
+        self.target_pixel_pos = None
+        self.speed = 300
+
+    def start_move(self, path):
+        if not path:
+            self.is_finished = True
+            return
+        self.is_finished = False
+        self.move_path = path
+        self._set_next_target()
+
+    def _set_next_target(self):
+        if not self.move_path:
+            self.target_pixel_pos = None
+            self.is_finished = True
+            return
+        
+        next_space_index = self.move_path.pop(0)
+        self.target_pixel_pos = pygame.Vector2(self.space_rects[next_space_index].center)
+
+    def update(self, dt=None):
+        if self.is_finished or not self.target_pixel_pos:
+            return
+
+        if dt is None:
+            dt = 1/FPS
+
+        direction = self.target_pixel_pos - self.pixel_pos
+        distance = direction.length()
+
+        if distance < self.speed * dt:
+            self.pixel_pos = self.target_pixel_pos
+            self._set_next_target()
+        else:
+            self.pixel_pos += direction.normalize() * self.speed * dt
+
+    def draw(self, surface, player_tokens):
+        num_on_space = 0
+        for p_token in player_tokens:
+             if p_token.player.position == self.player.position:
+                 num_on_space += 1
+        
+        offset_x = (self.player.turn_order % 2) * 15 - 7
+        offset_y = (self.player.turn_order // 2) * 15 - 7
+
+        final_pos = (self.pixel_pos.x + offset_x, self.pixel_pos.y + offset_y)
+
+        pygame.draw.circle(surface, self.player.color, final_pos, 10)
+        pygame.draw.circle(surface, COLOR_WHITE, final_pos, 10, 2)
