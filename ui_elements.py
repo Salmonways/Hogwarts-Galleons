@@ -321,30 +321,37 @@ class StatCollectPopup(Popup):
             self.buttons[stat] = {"plus": plus_btn, "minus": minus_btn}
             y_pos += 50
 
-    def activate_mode(self, mode, amount=0, player_stats=None, force_allow=False, max_per_stat=None):
+    def activate_mode(self, mode, amount=0, player_stats=None, force_allow=False, max_per_stat=None, title=None):
         self.is_active = True
         self.mode = mode
         self.current_selection = {}
         self.player_stats = player_stats if player_stats else {}
         self.force_allow = force_allow
         
-        if mode == "collect_choice":
+        if title:
+            self.title = title
+        elif mode == "collect_choice":
             self.title = "Collect Stats"
-            self.message = "Choose your collection method:"
         elif mode == "gain":
             self.title = f"Gain Exactly {amount} Stats"
+        elif mode == "pay" or mode == "lose":
+            self.title = f"Pay Exactly {amount} Stats" if mode == "pay" else f"Lose Exactly {amount} Stats"
+        else:
+            self.title = "Stat Selection"
+
+        if mode == "collect_choice":
+            self.message = "Choose your collection method:"
+        elif mode == "gain":
             self.message = "Choose any mix of stats to gain:"
             self.total_to_choose = amount
             self.max_per_stat = max_per_stat if max_per_stat is not None else amount
             self._create_stat_buttons()
         elif mode == "pay" or mode == "lose":
-            self.title = f"Pay Exactly {amount} Stats" if mode == "pay" else f"Lose Exactly {amount} Stats"
             self.message = "Choose stats to pay:" if mode == "pay" else "Choose stats to lose:"
             self.total_to_choose = amount
             self.max_per_stat = max_per_stat if max_per_stat is not None else amount
             self._create_stat_buttons()
         else:
-            self.title = "Stat Selection"
             self.message = f"Choose {amount} stats."
             self.total_to_choose = amount
             self.max_per_stat = max_per_stat if max_per_stat is not None else amount
@@ -390,6 +397,11 @@ class StatCollectPopup(Popup):
 
     def handle_event(self, event):
         if not self.is_active: return None
+
+        # Update button state before processing events
+        if self.mode != "collect_choice":
+            total_selected = sum(self.current_selection.values())
+            self.confirm_button.is_disabled = total_selected != self.total_to_choose
         
         if event.type == pygame.MOUSEBUTTONDOWN and not self.rect.collidepoint(event.pos):
             return None
