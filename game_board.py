@@ -233,7 +233,7 @@ class GameBoard:
             surface.blit(surf, surf_rect)
             
     def draw_ownership(self, surface, players):
-        """Draw a small marker on owned properties."""
+        """Draw a small marker on owned properties and x2 indicator."""
         for player in players:
             for space_idx in player.owned_subjects:
                 if BOARD_SPACES[space_idx]["type"] == "subject":
@@ -241,15 +241,30 @@ class GameBoard:
                     
                     inset = 2 # Match border width
                     if 1 <= space_idx <= 6: # Bottom row
-                        marker_rect = pygame.Rect(rect.x + inset, rect.y + inset, rect.width - inset*2, 8)
+                        marker_rect = pygame.Rect(rect.x + inset, rect.bottom - 8 - inset, rect.width - inset*2, 8)
                     elif 8 <= space_idx <= 13: # Right row
-                        marker_rect = pygame.Rect(rect.x + rect.width - 8 - inset, rect.y + inset, 8, rect.height - inset*2)
+                        marker_rect = pygame.Rect(rect.right - 8 - inset, rect.y + inset, 8, rect.height - inset*2)
                     elif 15 <= space_idx <= 20: # Top row
-                        marker_rect = pygame.Rect(rect.x + inset, rect.y + rect.height - 8 - inset, rect.width - inset*2, 8)
+                        marker_rect = pygame.Rect(rect.x + inset, rect.y + inset, rect.width - inset*2, 8)
                     else: # 22-27 Left row
                         marker_rect = pygame.Rect(rect.x + inset, rect.y + inset, 8, rect.height - inset*2)
                     
                     pygame.draw.rect(surface, player.color, marker_rect)
+
+            for space_idx in player.doubled_subjects:
+                rect = self.space_rects[space_idx]
+                x2_surf = FONT_SMALL.render("x2", True, COLOR_WHITE)
+                
+                if 1 <= space_idx <= 6: # Bottom row
+                    x2_rect = x2_surf.get_rect(topright=(rect.right - 5, rect.y + 5))
+                elif 8 <= space_idx <= 13: # Right row
+                    x2_rect = x2_surf.get_rect(bottomright=(rect.right - 5, rect.bottom - 5))
+                elif 15 <= space_idx <= 20: # Top row
+                    x2_rect = x2_surf.get_rect(bottomright=(rect.right - 5, rect.bottom - 5))
+                else: # Left row
+                    x2_rect = x2_surf.get_rect(topright=(rect.right - 5, rect.y + 5))
+                
+                surface.blit(x2_surf, x2_rect)
 
     def get_space_at(self, mouse_pos):
         """Return the index of the space at the mouse position, or None."""

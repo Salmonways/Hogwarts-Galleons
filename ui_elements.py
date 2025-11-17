@@ -408,7 +408,7 @@ class StatCollectPopup(Popup):
 
         if self.mode == "collect_choice":
             if self.choice_2_same.handle_event(event):
-                self.activate_mode("gain", amount=2, max_per_stat=2)
+                self.activate_mode("gain_same", amount=2, max_per_stat=2, title="Gain +2 of the Same Stat")
                 return None
             if self.choice_3_diff.handle_event(event):
                 self.activate_mode("gain", amount=3, max_per_stat=1)
@@ -424,16 +424,20 @@ class StatCollectPopup(Popup):
             
             if self.back_button.handle_event(event):
                 # If we are in a sub-mode of 'gain', go back to the main choice.
-                if self.mode == "gain":
+                if self.mode in ["gain", "gain_same"]:
                     self.activate_mode("collect_choice")
                     return None
                 else: # For 'pay' or other modes, just close.
                     self.is_active = False
                     return "back"
 
-            total_selected = sum(self.current_selection.values())
             for stat, btns in self.buttons.items():
                 if btns["plus"].handle_event(event):
+                    if self.mode == "gain_same":
+                        self.current_selection = {stat: 2}
+                        break  # Action is done for this event
+                    
+                    total_selected = sum(self.current_selection.values())
                     current_count = self.current_selection.get(stat, 0)
                     if total_selected < self.total_to_choose and current_count < self.max_per_stat:
                         if self.mode == "pay" and not self.force_allow and current_count >= self.player_stats.get(stat, 0):
@@ -441,11 +445,80 @@ class StatCollectPopup(Popup):
                         self.current_selection[stat] = current_count + 1
                                 
                 if btns["minus"].handle_event(event):
+                    if self.mode == "gain_same":
+                        self.current_selection = {}
+                        break # Action is done for this event
+
                     current_count = self.current_selection.get(stat, 0)
                     if current_count > 0:
                         self.current_selection[stat] -= 1
                         if self.current_selection[stat] == 0:
                             del self.current_selection[stat]
+        return None
+
+class RentPopup(Popup):
+    """A popup for handling rent payment with conditional options."""
+    def __init__(self, width=500, height=350):
+        super().__init__("Rent Due", "", width, height)
+        self.pay_button = None
+        self.ability_button = None
+        self.shield_button = None
+
+    def activate(self, rent_amount, hufflepuff_available, shield_available):
+        self.message = f"You must pay {rent_amount} stats."
+        self.is_active = True
+        
+        y_pos = self.y + self.height - 160
+        
+        self.pay_button = Button(self.x + 30, y_pos, self.width - 60, 50, "Pay Stats", FONT_SMALL, COLOR_RED, COLOR_WHITE)
+        y_pos += 60
+
+        if hufflepuff_available:
+            self.ability_button = Button(self.x + 30, y_pos, self.width - 60, 50, "Use Hufflepuff Ability (Ignore Rent)", FONT_SMALL, HOUSES["Hufflepuff"]["color"], COLOR_WHITE)
+            y_pos += 60
+        else:
+            self.ability_button = None
+            
+        if shield_available:
+            self.shield_button = Button(self.x + 30, y_pos, self.width - 60, 50, "Use Shield Charm (Ignore Rent)", FONT_SMALL, COLOR_PURPLE, COLOR_WHITE)
+        else:
+            self.shield_button = None
+
+    def draw(self, surface, mouse_pos):
+        if not self.is_active: return
+        # We don't call super().draw() because we have custom button layout
+        overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 180))
+        surface.blit(overlay, (0, 0))
+
+        pygame.draw.rect(surface, COLOR_DARK_GREY, self.rect, border_radius=15)
+        pygame.draw.rect(surface, COLOR_GOLD, self.rect, 5, border_radius=15)
+
+        title_surf = FONT_MEDIUM.render(self.title, True, COLOR_GOLD)
+        title_rect = title_surf.get_rect(center=(self.rect.centerx, self.y + 40))
+        surface.blit(title_surf, title_rect)
+
+        msg_rect = pygame.Rect(self.x + 20, self.y + 80, self.width - 40, 60)
+        draw_text_wrapped(surface, self.message, FONT_SMALL, COLOR_WHITE, msg_rect, center_align=True)
+
+        if self.pay_button: self.pay_button.draw(surface, mouse_pos)
+        if self.ability_button: self.ability_button.draw(surface, mouse_pos)
+        if self.shield_button: self.shield_button.draw(surface, mouse_pos)
+
+    def handle_event(self, event):
+        if not self.is_active: return None
+        if event.type == pygame.MOUSEBUTTONDOWN and not self.rect.collidepoint(event.pos):
+            return None
+
+        if self.pay_button and self.pay_button.handle_event(event):
+            self.is_active = False
+            return {"type": "rent_choice", "choice": "pay"}
+        if self.ability_button and self.ability_button.handle_event(event):
+            self.is_active = False
+            return {"type": "rent_choice", "choice": "hufflepuff_ability"}
+        if self.shield_button and self.shield_button.handle_event(event):
+            self.is_active = False
+            return {"type": "rent_choice", "choice": "shield_charm"}
         return None
 
 class QuizPopup(Popup):
@@ -519,7 +592,21 @@ class ChoiceBonusPopup(Popup):
 
     def draw(self, surface, mouse_pos):
         if not self.is_active: return
-        super().draw(surface, mouse_pos)
+        # Don't call super().draw() to avoid drawing the generic close button
+        overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 180))
+        surface.blit(overlay, (0, 0))
+
+        pygame.draw.rect(surface, COLOR_DARK_GREY, self.rect, border_radius=15)
+        pygame.draw.rect(surface, COLOR_GOLD, self.rect, 5, border_radius=15)
+
+        title_surf = FONT_MEDIUM.render(self.title, True, COLOR_GOLD)
+        title_rect = title_surf.get_rect(center=(self.rect.centerx, self.y + 40))
+        surface.blit(title_surf, title_rect)
+
+        msg_rect = pygame.Rect(self.x + 20, self.y + 80, self.width - 40, self.height - 220)
+        draw_text_wrapped(surface, self.message, FONT_SMALL, COLOR_WHITE, msg_rect, center_align=True)
+        
         self.choice1_btn.draw(surface, mouse_pos)
         self.choice2_btn.draw(surface, mouse_pos)
         
@@ -556,7 +643,22 @@ class TargetPlayerPopup(Popup):
 
     def draw(self, surface, mouse_pos):
         if not self.is_active: return
-        super().draw(surface, mouse_pos)
+
+        # Draw background and title
+        overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 180))
+        surface.blit(overlay, (0, 0))
+        pygame.draw.rect(surface, COLOR_DARK_GREY, self.rect, border_radius=15)
+        pygame.draw.rect(surface, COLOR_GOLD, self.rect, 5, border_radius=15)
+        title_surf = FONT_MEDIUM.render(self.title, True, COLOR_GOLD)
+        title_rect = title_surf.get_rect(center=(self.rect.centerx, self.y + 40))
+        surface.blit(title_surf, title_rect)
+
+        # Draw message in a specific area
+        msg_rect = pygame.Rect(self.x + 20, self.y + 80, self.width - 40, 120)
+        draw_text_wrapped(surface, self.message, FONT_SMALL, COLOR_WHITE, msg_rect, center_align=True)
+
+        # Draw buttons
         for btn in self.target_buttons:
             btn.draw(surface, mouse_pos)
         

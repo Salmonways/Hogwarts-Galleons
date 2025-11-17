@@ -34,6 +34,7 @@ class Player:
         self.turn_order = 0
         self.ability_used = False
         self.passed_start_this_move = False
+        self.action_taken_this_turn = False
 
 
     def _translate_cost(self, cost_dict):
@@ -53,7 +54,9 @@ class Player:
         return True
         
     def check_stats_multi(self, amount):
-        """Check if player has at least 'amount' of any stats combined."""
+        """Check if player has at least 'amount' of any single stat."""
+        if self.house_name == "Gryffindor":
+            return any(s > amount for s in self.stats.values())
         return sum(self.stats.values()) >= amount
 
     def remove_stats(self, stats_to_remove, force=False):

@@ -8,7 +8,7 @@ import glob
 
 from settings import *
 from ui_elements import (
-    Button, Popup, StatCollectPopup, QuizPopup, LogPanel,
+    Button, Popup, StatCollectPopup, QuizPopup, LogPanel, RentPopup,
     BonusCardPopup, ChoiceBonusPopup, TargetPlayerPopup, MasterSubjectPopup,
     draw_text_wrapped, HouseSelectionUI, GameOverPopup, DiceAnimation, PlayerToken
 )
@@ -66,6 +66,7 @@ class Game:
         self.bonus_choice_popup = ChoiceBonusPopup()
         self.bonus_target_popup = TargetPlayerPopup()
         self.game_over_popup = GameOverPopup()
+        self.rent_popup = RentPopup()
         self.active_popup = None
         
         # --- Animations ---
@@ -75,7 +76,6 @@ class Game:
         self.dice_roll = (0, 0)
         self.current_turn_state = "START"
         self.human_player = None
-        self.reroll_flag = False
         self.highlighted_space = None
         self.selection_mode = None # For Erised Mirror, etc.
         self.rent_owner = None
@@ -360,6 +360,28 @@ class Game:
                 self.log_panel.add_message(f"{player.house_name} swapped stats with {self.swap_target.house_name}.", player.color)
                 self.current_turn_state = "END"
 
+        elif isinstance(result, dict) and result.get("type") == "rent_choice":
+            self.active_popup = None
+            choice = result.get("choice")
+            
+            if choice == "pay":
+                space = BOARD_SPACES[player.position]
+                is_doubled = player.position in self.rent_owner.doubled_subjects
+                rent_amount = player.get_rent(space, is_doubled)
+                self.stat_collect_popup.activate_mode("pay", rent_amount, player.stats)
+                self.active_popup = self.stat_collect_popup
+                # self.current_turn_state remains "RENT_PAY"
+            
+            elif choice == "hufflepuff_ability":
+                player.ability_used = True
+                self.log_panel.add_message(f"{player.house_name} used Unwavering Loyalty to ignore rent!", player.color)
+                self.current_turn_state = "ACTION"
+
+            elif choice == "shield_charm":
+                player.buffs.remove("shield_charm")
+                self.log_panel.add_message(f"{player.house_name} used a Shield Charm to block rent!", player.color)
+                self.current_turn_state = "ACTION"
+
         elif isinstance(result, dict) and result.get("type") == "quiz_result":
             self.active_popup = None
             self.quiz_was_correct = result.get("correct")
@@ -558,6 +580,7 @@ class Game:
 
         elif self.current_turn_state in ["ACTION", "EXTRA_ACTION"]:
             if self.collect_stats_button.handle_event(event):
+                player.action_taken_this_turn = True
                 self.stat_collect_popup.activate_mode("collect_choice")
                 self.active_popup = self.stat_collect_popup
                 self.current_turn_state = "ACTION_COLLECT"
@@ -565,27 +588,14 @@ class Game:
             if self.current_turn_state == "ACTION":
                 space_data = BOARD_SPACES[player.position]
                 if space_data["type"] == "subject" and self.get_subject_owner(player.position) is None:
-                    if self.master_subject_button.handle_event(event): self.master_subject(player, confirmed=False)
+                    if self.master_subject_button.handle_event(event):
+                        player.action_taken_this_turn = True
+                        self.master_subject(player, confirmed=False)
 
                 if self.ability_button.handle_event(event): self.use_ability(player)
 
-            if self.end_turn_button.handle_event(event):
-                self.log_panel.add_message(f"{player.house_name} ends their turn.", player.color)
-                
-                # If the player manually ends their turn, they forfeit any pending reroll from doubles.
-                if self.reroll_flag:
-                    self.log_panel.add_message(f"{player.house_name} forfeits their reroll.", player.color)
-                    self.reroll_flag = False
-                
-                self.next_turn()
-                return
-
         elif self.current_turn_state == "END":
             if self.end_turn_button.handle_event(event):
-                # If the player is ending the turn, they forfeit any pending reroll.
-                if self.reroll_flag:
-                    self.log_panel.add_message(f"{player.house_name} forfeits their reroll.", player.color)
-                    self.reroll_flag = False
                 self.next_turn()
 
     def draw_game_board(self, mouse_pos):
@@ -675,14 +685,27 @@ class Game:
         if not current_player.is_ai:
             self.roll_dice_button.is_disabled = self.current_turn_state != "ROLL"
             self.collect_stats_button.is_disabled = self.current_turn_state not in ["ACTION", "EXTRA_ACTION"]
-            self.master_subject_button.is_disabled = not (self.current_turn_state == "ACTION" and BOARD_SPACES[player.position]["type"] == "subject" and self.get_subject_owner(player.position) is None)
-            self.ability_button.is_disabled = not (self.current_turn_state == "ACTION" and player.house_name == "Gryffindor" and not player.ability_used)
-            self.end_turn_button.is_disabled = self.current_turn_state not in ["ACTION", "EXTRA_ACTION", "END"]
+            
+            can_master = (self.current_turn_state == "ACTION" and 
+                          BOARD_SPACES[player.position]["type"] == "subject" and 
+                          self.get_subject_owner(player.position) is None)
+            self.master_subject_button.is_disabled = not can_master
+
+            can_use_ability = (self.current_turn_state == "ACTION" and 
+                               not player.ability_used and 
+                               player.house_name == "Gryffindor" and 
+                               not player.action_taken_this_turn)
+            self.ability_button.is_disabled = not can_use_ability
+            
+            self.end_turn_button.is_disabled = self.current_turn_state != "END"
 
             self.roll_dice_button.draw(self.screen, mouse_pos)
             self.collect_stats_button.draw(self.screen, mouse_pos)
             self.master_subject_button.draw(self.screen, mouse_pos)
-            self.ability_button.draw(self.screen, mouse_pos)
+            
+            if player.house_name == "Gryffindor":
+                self.ability_button.draw(self.screen, mouse_pos)
+
             self.end_turn_button.draw(self.screen, mouse_pos)
 
     def get_current_player(self):
@@ -698,7 +721,8 @@ class Game:
 
         self.current_turn_state = "START"
         self.dice_roll = (0, 0)
-        self.reroll_flag = False
+        player.action_taken_this_turn = False
+        self.collect_stats_button.text = "Collect Stats"
 
         self.log_panel.add_message(f"--- {player.house_name}'s Turn ---", player.color)
 
@@ -741,9 +765,7 @@ class Game:
 
         self.dice_roll = (die1, die2)
         if self.dice_roll[0] == self.dice_roll[1]:
-            self.reroll_flag = True
             self.log_panel.add_message(f"{player.house_name} rolled doubles!", player.color)
-
 
         self.log_panel.add_message(f"{player.house_name} rolled {die1} + {die2} = {sum(self.dice_roll)}", player.color)
         
@@ -772,6 +794,7 @@ class Game:
 
         if space["type"] == "corner":
             if space["name"] == "Start Here!":
+                self.log_panel.add_message(f"Buffs: {player.buffs}", COLOR_YELLOW) # Debug
                 if "no_start_bonus" in player.buffs:
                     player.buffs.remove("no_start_bonus")
                     self.log_panel.add_message("...but gets no bonus this time.", player.color)
@@ -827,7 +850,7 @@ class Game:
             else:
                 self.pay_rent(player, owner, space)
         
-        if self.active_popup is None and self.current_turn_state not in ["SELECT_SPACE", "END", "RENT_PAY", "QUIZ", "BONUS", "START_HERE_GAIN"] and not self.reroll_flag:
+        if self.active_popup is None and self.current_turn_state not in ["SELECT_SPACE", "END", "RENT_PAY", "QUIZ", "BONUS", "START_HERE_GAIN"]:
             # For ACTION states, we wait for player input (human) or the AI timer. Don't auto-advance.
             if self.current_turn_state in ["ACTION", "EXTRA_ACTION"]:
                 pass
@@ -847,6 +870,10 @@ class Game:
             
         elif self.selection_mode == "conquer_subject":
             if space_index in player.owned_subjects:
+                # Clear all other doubled subjects first
+                for p in self.players:
+                    p.doubled_subjects.clear()
+                
                 player.doubled_subjects.append(space_index)
                 self.log_panel.add_message(f"{player.house_name} doubled the rent on {space_data['name']}!", player.color)
                 self.current_turn_state = "END"
@@ -881,20 +908,22 @@ class Game:
 
         house = player.house_name
         if house == "Gryffindor":
+            if player.action_taken_this_turn:
+                self.generic_popup.activate("Action Already Taken", "You can only use your ability before other actions.")
+                self.active_popup = self.generic_popup
+                return
+
             if player.check_stats_multi(2):
                 self.log_panel.add_message(f"{player.house_name} is using Bravery Surge!", player.color)
                 self.stat_collect_popup.activate_mode("pay", 2, player.stats)
                 self.active_popup = self.stat_collect_popup
                 self.current_turn_state = "ABILITY_GRYFFINDOR"
             else:
-                self.generic_popup.activate("Not Enough Stats", "You need at least 2 stats total to use this.")
+                self.generic_popup.activate("Not Enough Stats", "You need a stat with more than 2 points to use this.")
                 self.active_popup = self.generic_popup
         
         elif house == "Hufflepuff":
-            player.ability_used = True
-            player.buffs.append("hufflepuff_rent_block")
-            self.log_panel.add_message(f"{player.house_name} activated Unwavering Loyalty! The next rent payment will be ignored.", player.color)
-            self.generic_popup.activate("Ability Activated", "You will ignore your next rent payment.")
+            self.generic_popup.activate("Passive Ability", "This ability can be used when you have to pay rent.")
             self.active_popup = self.generic_popup
 
         elif house == "Ravenclaw" or house == "Slytherin":
@@ -902,6 +931,7 @@ class Game:
             self.active_popup = self.generic_popup
 
     def master_subject(self, player, confirmed=False, choice=None):
+        player.action_taken_this_turn = True
         space_index = player.position
         space_data = BOARD_SPACES[space_index]
         
@@ -952,21 +982,12 @@ class Game:
             self.current_turn_state = "EXTRA_ACTION"
             if not player.is_ai: self.collect_stats_button.text = "Collect (Extra)"
         else:
-            # Any action taken consumes the reroll flag. The turn will end.
-            if self.reroll_flag:
-                self.reroll_flag = False
             self.current_turn_state = "END"
 
     def pay_rent(self, payer, owner, space):
-        if "hufflepuff_rent_block" in payer.buffs:
-            payer.buffs.remove("hufflepuff_rent_block")
-            self.log_panel.add_message(f"{payer.house_name} used Unwavering Loyalty to block rent!", payer.color)
-            if not payer.is_ai:
-                self.generic_popup.activate("Ability Used!", "You used Unwavering Loyalty to ignore the rent.")
-                self.active_popup = self.generic_popup
-            self.current_turn_state = "ACTION"
-            return
-
+        self.current_turn_state = "RENT_PAY"
+        self.rent_owner = owner
+        
         is_doubled = payer.position in owner.doubled_subjects
         rent_amount = payer.get_rent(space, is_doubled)
         
@@ -974,11 +995,17 @@ class Game:
         if is_doubled: rent_msg += " (Rent is Doubled!)"
         self.log_panel.add_message(rent_msg, payer.color)
         
-        self.current_turn_state = "RENT_PAY"
-        self.rent_owner = owner 
         if not payer.is_ai:
-            self.stat_collect_popup.activate_mode("pay", rent_amount, payer.stats)
-            self.active_popup = self.stat_collect_popup
+            hufflepuff_available = payer.house_name == "Hufflepuff" and not payer.ability_used
+            shield_available = "shield_charm" in payer.buffs
+            
+            if hufflepuff_available or shield_available:
+                self.rent_popup.activate(rent_amount, hufflepuff_available, shield_available)
+                self.active_popup = self.rent_popup
+            else:
+                # No options, go directly to payment
+                self.stat_collect_popup.activate_mode("pay", rent_amount, payer.stats)
+                self.active_popup = self.stat_collect_popup
 
     def draw_bonus_card(self, player):
         card = random.choice(BONUS_CARDS).copy()
@@ -994,7 +1021,6 @@ class Game:
             self.bonus_simple_popup.activate(card['title'], card['effect'])
             self.active_popup = self.bonus_simple_popup
             self.current_turn_state = "BONUS_RESOLVE"
-            if card_type == 'reroll': self.reroll_flag = True
 
         elif card_type == 'choice_skip_or_pay':
             self.bonus_choice_popup.activate(card['title'], card['effect'], "Skip Turn", "Pay 2 Stats")
@@ -1024,6 +1050,8 @@ class Game:
 
         elif card_type == 'move_to':
             player.move_to(card['value'], no_pass_bonus=card.get('no_pass_bonus', False))
+            player_token = next(t for t in self.player_tokens if t.player == player)
+            player_token.pixel_pos = pygame.Vector2(self.board.space_rects[player.position].center)
             self.log_panel.add_message(f"{player.house_name} moved to {BOARD_SPACES[card['value']]['name']}.", player.color)
             self.land_on_space(player)
             return
@@ -1052,9 +1080,9 @@ class Game:
             self.current_turn_state = "END"
 
         elif card_type == 'reroll':
-            self.reroll_flag = True
-            self.log_panel.add_message("Player gets to roll again!", player.color)
-            self.current_turn_state = "END"
+            self.log_panel.add_message(f"{player.house_name} gets to roll the dice again!", player.color)
+            self.current_turn_state = "ROLL"
+            return
         
         else:
              self.current_turn_state = "END"
@@ -1088,10 +1116,6 @@ class Game:
             self.ai_state_cache = {"question": question}
 
     def next_turn(self):
-        if self.reroll_flag:
-            self.start_player_turn()
-            return
-
         if self.game_end_triggered:
             self.final_turns_remaining -= 1
             if self.final_turns_remaining < 0:
@@ -1158,7 +1182,7 @@ class Game:
             stats_to_gain[stat] = stats_to_gain.get(stat, 0) + 1
         log_msg = player.add_stats(stats_to_gain)
         self.log_panel.add_message(f"AI {log_msg}.", player.color)
-        self.current_turn_state = "ACTION"
+        self.current_turn_state = "END"
 
     def run_ai_pay_rent(self, player):
         self.ai_action_timer = pygame.time.get_ticks() + self.ai_delay
