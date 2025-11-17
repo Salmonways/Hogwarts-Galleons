@@ -5,8 +5,8 @@ from ui_elements import draw_text_wrapped
 
 # Create a smaller font for cell titles to avoid changing settings.py
 try:
-    FONT_CELL_TITLE = pygame.font.Font("assets/font.ttf", 10)
-    FONT_CELL_DESC = pygame.font.Font("assets/font.ttf", 8)
+    FONT_CELL_TITLE = pygame.font.Font(resource_path("assets/font.ttf"), 10)
+    FONT_CELL_DESC = pygame.font.Font(resource_path("assets/font.ttf"), 8)
 except IOError:
     print("Font file 'assets/font.ttf' not found. Using default font for cell titles.")
     FONT_CELL_TITLE = pygame.font.Font(None, 15)
@@ -29,7 +29,7 @@ class GameBoard:
     def load_assets(self):
         """Load images for board center and all 28 spaces."""
         try:
-            self.center_image = pygame.image.load("assets/board_center.png")
+            self.center_image = pygame.image.load(resource_path("assets/board_center.png"))
             self.center_image = pygame.transform.scale(self.center_image, (self.board_width - 240, self.board_height - 240))
         except:
             self.center_image = None
@@ -38,13 +38,13 @@ class GameBoard:
         self.subject_images = {}
         for i, space_data in enumerate(BOARD_SPACES):
             try:
-                img = pygame.image.load(space_data['image']).convert_alpha()
+                img = pygame.image.load(resource_path(space_data['image'])).convert_alpha()
                 if space_data['type'] == 'corner':
                     self.space_images[i] = pygame.transform.scale(img, (120, 120))
                 else:
                     self.subject_images[i] = img
             except Exception as e:
-                print(f"Warning: Could not load image {space_data['image']}. {e}")
+                print(f"Warning: Could not load image {resource_path(space_data['image'])}. {e}")
                 self.space_images[i] = None
                 self.subject_images[i] = None
 

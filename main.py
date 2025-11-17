@@ -99,11 +99,11 @@ class Game:
     def load_assets(self):
         """Load all game assets."""
         try:
-            self.bg_image = pygame.image.load("assets/background.png").convert()
+            self.bg_image = pygame.image.load(resource_path("assets/background.png")).convert()
             self.bg_image = pygame.transform.scale(self.bg_image, (SCREEN_WIDTH, SCREEN_HEIGHT))
-            self.game_title_img = pygame.image.load("assets/GameTitle.png").convert_alpha()
+            self.game_title_img = pygame.image.load(resource_path("assets/GameTitle.png")).convert_alpha()
             self.game_title_img = pygame.transform.scale(self.game_title_img, (1000, 1000))
-            self.tutorial_img = pygame.image.load("assets/Tutorial.png").convert()
+            self.tutorial_img = pygame.image.load(resource_path("assets/Tutorial.png")).convert()
             self.tutorial_img = pygame.transform.scale(self.tutorial_img, (SCREEN_WIDTH * 0.8, SCREEN_HEIGHT * 0.8))
         except Exception as e:
             print(f"Error loading UI images: {e}")
@@ -115,7 +115,7 @@ class Game:
         self.house_images = {}
         for house in HOUSES:
             try:
-                icon_path = f"assets/house_icon/{house}Icon.png"
+                icon_path = resource_path(f"assets/house_icon/{house}Icon.png")
                 img = pygame.image.load(icon_path).convert_alpha()
                 self.house_images[house] = pygame.transform.scale(img, (400, 400))
             except Exception as e:
@@ -124,7 +124,7 @@ class Game:
 
         self.game_music_playlist = []
         try:
-            music_files = glob.glob(os.path.join("assets", "music", "*.mp3"))
+            music_files = glob.glob(os.path.join(resource_path("assets/music/"), "*.mp3"))
             self.game_music_playlist = [f for f in music_files if "theme1.mp3" not in os.path.basename(f)]
             if not self.game_music_playlist:
                 print("Warning: No game music files found in assets/music/ (excluding theme1.mp3)")
@@ -133,7 +133,7 @@ class Game:
 
     def play_menu_music(self):
         try:
-            pygame.mixer.music.load(os.path.join("assets", "music", "theme1.mp3"))
+            pygame.mixer.music.load(resource_path(os.path.join("assets", "music", "theme1.mp3")))
             pygame.mixer.music.play(-1)
         except Exception as e:
             print(f"Error playing theme1.mp3: {e}")
@@ -812,7 +812,6 @@ class Game:
     def land_on_space(self, player):
         space = BOARD_SPACES[player.position]
         self.log_panel.add_message(f"{player.house_name} landed on {space['name']}", player.color)
-        self.current_turn_state = "ACTION"
 
         if space["type"] == "corner":
             if space["name"] == "Start Here!":

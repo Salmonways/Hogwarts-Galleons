@@ -5,6 +5,18 @@
 # THIS VERSION USES THE USER'S FINAL 28-SPACE BOARD
 
 import pygame
+import sys
+import os
+
+def resource_path(relative_path):
+    """ Get absolute path to resource, works for dev and for PyInstaller """
+    try:
+        # PyInstaller creates a temp folder and stores path in _MEIPASS
+        base_path = sys._MEIPASS
+    except Exception:
+        base_path = os.path.abspath(".")
+
+    return os.path.join(base_path, relative_path)
 
 # --- Core Game Settings ---
 SCREEN_WIDTH = 1366
@@ -51,11 +63,11 @@ KEY_TRANSLATION = {
 # --- Fonts ---
 try:
     pygame.font.init()
-    FONT_TITLE = pygame.font.Font("assets/font.ttf", 52)
-    FONT_MEDIUM = pygame.font.Font("assets/font.ttf", 20)
-    FONT_SMALL = pygame.font.Font("assets/font.ttf", 18)
-    FONT_TINY = pygame.font.Font("assets/font.ttf", 16)
-    FONT_LOG = pygame.font.Font("assets/font.ttf", 14)
+    FONT_TITLE = pygame.font.Font(resource_path("assets/font.ttf"), 52)
+    FONT_MEDIUM = pygame.font.Font(resource_path("assets/font.ttf"), 20)
+    FONT_SMALL = pygame.font.Font(resource_path("assets/font.ttf"), 18)
+    FONT_TINY = pygame.font.Font(resource_path("assets/font.ttf"), 16)
+    FONT_LOG = pygame.font.Font(resource_path("assets/font.ttf"), 14)
 except IOError:
     print("Font file 'assets/font.ttf' not found. Using default font.")
     FONT_TITLE = pygame.font.Font(None, 80)
