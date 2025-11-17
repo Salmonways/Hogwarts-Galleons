@@ -10,7 +10,8 @@ from settings import *
 from ui_elements import (
     Button, Popup, StatCollectPopup, QuizPopup, LogPanel, RentPopup,
     BonusCardPopup, ChoiceBonusPopup, TargetPlayerPopup, MasterSubjectPopup,
-    draw_text_wrapped, HouseSelectionUI, GameOverPopup, DiceAnimation, PlayerToken
+    draw_text_wrapped, HouseSelectionUI, GameOverPopup, DiceAnimation, PlayerToken,
+    FelixFelicisPopup
 )
 from player import Player
 from game_board import GameBoard
@@ -67,6 +68,7 @@ class Game:
         self.bonus_target_popup = TargetPlayerPopup()
         self.game_over_popup = GameOverPopup()
         self.rent_popup = RentPopup()
+        self.felix_felicis_popup = FelixFelicisPopup()
         self.active_popup = None
         
         # --- Animations ---
@@ -76,13 +78,14 @@ class Game:
         self.dice_roll = (0, 0)
         self.current_turn_state = "START"
         self.human_player = None
-        self.highlighted_space = None
+        self.highlighted_spaces = None
         self.selection_mode = None # For Erised Mirror, etc.
         self.rent_owner = None
         self.swap_target = None
         self.swap_stats_cache = None
         self.bonus_card_cache = None
         self.quiz_was_correct = None
+        self.felix_roll_cache = []
 
         self.ai_action_timer = 0
         self.ai_delay = 500
@@ -114,7 +117,7 @@ class Game:
             try:
                 icon_path = f"assets/house_icon/{house}Icon.png"
                 img = pygame.image.load(icon_path).convert_alpha()
-                self.house_images[house] = pygame.transform.scale(img, (200, 200))
+                self.house_images[house] = pygame.transform.scale(img, (400, 400))
             except Exception as e:
                 print(f"Could not load house icon {icon_path}: {e}")
                 self.house_images[house] = None
@@ -308,7 +311,7 @@ class Game:
                 log_msg = player.add_stats(stats)
                 self.log_panel.add_message(f"{player.house_name} {log_msg}.", player.color)
                 if self.current_turn_state == "START_HERE_GAIN":
-                    self.current_turn_state = "ACTION"
+                    self.current_turn_state = "END"
                 else:
                     self.land_on_space(player)
 
@@ -417,10 +420,7 @@ class Game:
                     self.active_popup = self.stat_collect_popup
                     self.current_turn_state = "BONUS_PAY"
             
-            elif card_type == 'felix_felicis_choice':
-                player.buffs.append(f"felix_choice_{choice}")
-                self.log_panel.add_message(f"{player.house_name} will use Felix Felicis to aim for a {choice}!", player.color)
-                self.current_turn_state = "END"
+
 
         elif isinstance(result, dict) and result.get("type") == "bonus_target":
             self.active_popup = None
@@ -436,6 +436,27 @@ class Game:
             elif self.bonus_card_cache['type'] == 'house_duel':
                 self.log_panel.add_message(f"{player.house_name} challenged {target.house_name} to a duel!", player.color)
                 self.resolve_house_duel(player, target)
+
+        elif isinstance(result, dict) and result.get("type") == "felix_roll":
+            self.active_popup = None
+            value = result.get("value")
+            if self.current_turn_state == "FELIX_ROLL_1":
+                self.felix_roll_cache.append(value)
+                self.current_turn_state = "FELIX_ROLL_2"
+                self.felix_felicis_popup.activate(2)
+                self.active_popup = self.felix_felicis_popup
+            elif self.current_turn_state == "FELIX_ROLL_2":
+                self.felix_roll_cache.append(value)
+                player.buffs.remove("felix_felicis")
+                
+                die1, die2 = self.felix_roll_cache
+                self.dice_roll = (die1, die2)
+                self.log_panel.add_message(f"{player.house_name} used Felix Felicis to choose {die1} + {die2} = {sum(self.dice_roll)}", player.color)
+                
+                self.dice_animation.start(die1, die2)
+                self.active_animation = self.dice_animation
+                self.current_turn_state = "ANIMATING"
+                self.felix_roll_cache = []
 
     def handle_menu_events(self, event):
         if self.start_button.handle_event(event):
@@ -515,7 +536,7 @@ class Game:
             stat_value = list(start_stat_dict.values())[0]
             self.log_panel.add_message(f"{p.house_name} gains +{stat_value} {stat_name} by default.", p.color)
 
-        order_text = "Turn Order:\n1. {}\n2. {}\n3. {}\n4. {}".format(*self.turn_order_houses)
+        order_text = "Turn Order: 1. {} 2. {} 3. {} 4. {}".format(*self.turn_order_houses)
         self.log_panel.add_message("--- NEW GAME STARTED ---", COLOR_GOLD)
         self.log_panel.add_message(f"Turn Order: {', '.join(self.turn_order_houses)}", COLOR_WHITE)
 
@@ -564,7 +585,11 @@ class Game:
 
         if self.current_turn_state == "SELECT_SPACE":
             if event.type == pygame.MOUSEMOTION:
-                self.highlighted_space = self.board.get_space_at(event.pos)
+                space_index = self.board.get_space_at(event.pos)
+                if space_index is not None:
+                    self.highlighted_spaces = [space_index]
+                else:
+                    self.highlighted_spaces = None
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 space_index = self.board.get_space_at(event.pos)
                 if space_index is not None:
@@ -600,7 +625,7 @@ class Game:
 
     def draw_game_board(self, mouse_pos):
         self.screen.fill(COLOR_BLACK)
-        self.board.draw(self.screen, self.players, self.player_tokens, self.highlighted_space)
+        self.board.draw(self.screen, self.players, self.player_tokens, self.highlighted_spaces)
 
         pygame.draw.rect(self.screen, COLOR_DARK_GREY, self.left_panel_rect, border_radius=10)
         player = self.human_player
@@ -740,7 +765,11 @@ class Game:
         if player.is_ai:
             self.ai_action_timer = pygame.time.get_ticks() + self.ai_delay
         else:
-            if is_first_turn and player.turn_order == 0:
+            if "felix_felicis" in player.buffs:
+                self.current_turn_state = "FELIX_ROLL_1"
+                self.felix_felicis_popup.activate(1)
+                self.active_popup = self.felix_felicis_popup
+            elif is_first_turn and player.turn_order == 0:
                 self.current_turn_state = "ROLL"
             else:
                 self.generic_popup.activate("Your Turn!", f"{player.house_name}, it's your turn. Roll the dice!")
@@ -748,20 +777,6 @@ class Game:
 
     def roll_dice(self, player):
         die1, die2 = random.randint(1, 6), random.randint(1, 6)
-        
-        felix_choice = None
-        for buff in player.buffs:
-            if buff.startswith("felix_choice_"):
-                felix_choice = int(buff.split("_")[-1])
-                player.buffs.remove(buff)
-                break
-        
-        if felix_choice:
-            self.log_panel.add_message(f"{player.house_name} used Felix Felicis!", player.color)
-            if random.random() < 0.5:
-                die1 = felix_choice
-            else:
-                die2 = felix_choice
 
         self.dice_roll = (die1, die2)
         if self.dice_roll[0] == self.dice_roll[1]:
@@ -798,7 +813,7 @@ class Game:
                 if "no_start_bonus" in player.buffs:
                     player.buffs.remove("no_start_bonus")
                     self.log_panel.add_message("...but gets no bonus this time.", player.color)
-                    self.current_turn_state = "ACTION"
+                    self.current_turn_state = "END"
                 else:
                     self.log_panel.add_message(f"{player.house_name} gets a bonus for landing on Start!", player.color)
                     self.current_turn_state = "START_HERE_GAIN"
@@ -834,6 +849,7 @@ class Game:
                     else:
                         self.generic_popup.activate("Conquer Subject", "Double the rent on one of your mastered subjects! Click the subject.")
                         self.active_popup = self.generic_popup
+                        self.highlighted_spaces = player.owned_subjects
 
         elif space["type"] == "bonus_cell":
             self.current_turn_state = "BONUS"
@@ -858,7 +874,7 @@ class Game:
                 self.check_extra_turn(player)
 
     def handle_space_selection(self, player, space_index):
-        self.highlighted_space = None
+        self.highlighted_spaces = None
         space_data = BOARD_SPACES[space_index]
         
         if self.selection_mode == "erised_mirror":
@@ -1024,11 +1040,6 @@ class Game:
 
         elif card_type == 'choice_skip_or_pay':
             self.bonus_choice_popup.activate(card['title'], card['effect'], "Skip Turn", "Pay 2 Stats")
-            self.active_popup = self.bonus_choice_popup
-        
-        elif card_type == 'felix_felicis':
-            self.bonus_choice_popup.activate(card['title'], card['effect'], "Aim for 6", "Aim for 3")
-            self.bonus_card_cache['type'] = 'felix_felicis_choice'
             self.active_popup = self.bonus_choice_popup
 
         elif card_type in ['swap_stats', 'house_duel']:

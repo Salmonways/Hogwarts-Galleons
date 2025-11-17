@@ -96,9 +96,9 @@ class HouseSelectionUI:
         self.background_rect.center = (SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2)
 
         button_y = self.background_rect.bottom - 70
-        self.select_left_button = Button(self.background_rect.centerx - 250, button_y, 50, 50, "<", FONT_MEDIUM, COLOR_LIGHT_GREY, COLOR_GOLD)
-        self.select_right_button = Button(self.background_rect.centerx + 200, button_y, 50, 50, ">", FONT_MEDIUM, COLOR_LIGHT_GREY, COLOR_GOLD)
-        self.confirm_house_button = Button(self.background_rect.centerx - 150, button_y, 300, 60, "Choose This House", FONT_MEDIUM, COLOR_GREEN, COLOR_WHITE)
+        self.select_left_button = Button(self.background_rect.centerx - 250, button_y-10, 58, 58, "<", FONT_MEDIUM, COLOR_LIGHT_GREY, COLOR_GOLD)
+        self.select_right_button = Button(self.background_rect.centerx + 200,  button_y-10, 58, 58, ">", FONT_MEDIUM, COLOR_LIGHT_GREY, COLOR_GOLD)
+        self.confirm_house_button = Button(self.background_rect.centerx - 150, button_y-10, 300, 60, "Choose This House", FONT_MEDIUM, COLOR_GREEN, COLOR_WHITE)
         self.back_button = Button(20, SCREEN_HEIGHT - 70, 150, 50, "Back to Menu", FONT_SMALL, COLOR_LIGHT_GREY, COLOR_GOLD)
 
     def draw(self, surface, mouse_pos):
@@ -118,18 +118,18 @@ class HouseSelectionUI:
         # House Icon
         if self.house_images[house_name]:
             img = self.house_images[house_name]
-            img_rect = img.get_rect(center=(self.background_rect.centerx, self.background_rect.top + 180))
+            img_rect = img.get_rect(center=(self.background_rect.centerx, self.background_rect.top +250))
             surface.blit(img, img_rect)
 
         # House Title
         house_title_surf = FONT_MEDIUM.render(house_name, True, house_data["color"])
-        house_title_rect = house_title_surf.get_rect(center=(self.background_rect.centerx, self.background_rect.top + 310))
+        house_title_rect = house_title_surf.get_rect(center=(self.background_rect.centerx, self.background_rect.top + 450))
         surface.blit(house_title_surf, house_title_rect)
 
         # Description
         desc_text = f"House Unique Ability: {house_data['ability_desc']}"
         desc_rect = pygame.Rect(0, 0, self.background_rect.width - 100, 120)
-        desc_rect.center = (self.background_rect.centerx, self.background_rect.top + 420)
+        desc_rect.center = (self.background_rect.centerx, self.background_rect.top + 500)
         draw_text_wrapped(surface, desc_text, FONT_SMALL, COLOR_WHITE, desc_rect, center_align=True)
 
         # Update confirm button color
@@ -673,6 +673,66 @@ class TargetPlayerPopup(Popup):
                 self.is_active = False
                 return {"type": "bonus_target", "target": self.targets[i]}
         return None
+
+class FelixFelicisPopup(Popup):
+    """A popup for the Felix Felicis effect to choose dice rolls."""
+    def __init__(self):
+        super().__init__("Felix Felicis", "Choose your roll for the first die.", width=500, height=350)
+        self.buttons = []
+        self.selected_value = None
+        
+        btn_width, btn_height = 80, 60
+        btn_padding = 20
+        start_x = self.rect.centerx - (3 * btn_width + 2 * btn_padding) / 2
+        
+        y1 = self.y + 150
+        y2 = y1 + btn_height + btn_padding
+
+        for i in range(1, 4): # Buttons 1, 2, 3
+            x = start_x + (i-1) * (btn_width + btn_padding)
+            self.buttons.append(Button(x, y1, btn_width, btn_height, str(i), FONT_MEDIUM, COLOR_LIGHT_GREY, COLOR_GOLD))
+        for i in range(4, 7): # Buttons 4, 5, 6
+            x = start_x + (i-4) * (btn_width + btn_padding)
+            self.buttons.append(Button(x, y2, btn_width, btn_height, str(i), FONT_MEDIUM, COLOR_LIGHT_GREY, COLOR_GOLD))
+
+        self.confirm_button = Button(self.x + self.width - 130, self.y + self.height - 70, 120, 50, "Confirm", FONT_SMALL, COLOR_GREEN, COLOR_GOLD)
+
+    def activate(self, die_number):
+        self.is_active = True
+        self.selected_value = None
+        self.message = f"Choose your roll for die #{die_number}."
+
+    def draw(self, surface, mouse_pos):
+        if not self.is_active: return
+        super().draw(surface, mouse_pos) # Draws background, title, message
+
+        for btn in self.buttons:
+            if self.selected_value and btn.text == str(self.selected_value):
+                btn.base_color = COLOR_GOLD
+            else:
+                btn.base_color = COLOR_LIGHT_GREY
+            btn.draw(surface, mouse_pos)
+        
+        self.confirm_button.is_disabled = self.selected_value is None
+        self.confirm_button.draw(surface, mouse_pos)
+
+    def handle_event(self, event):
+        if not self.is_active: return None
+        
+        if event.type == pygame.MOUSEBUTTONDOWN and not self.rect.collidepoint(event.pos):
+            return None
+
+        for btn in self.buttons:
+            if btn.handle_event(event):
+                self.selected_value = int(btn.text)
+                return None # Consume event, wait for confirm
+
+        if self.confirm_button.handle_event(event):
+            if not self.confirm_button.is_disabled:
+                self.is_active = False
+                return {"type": "felix_roll", "value": self.selected_value}
+        return None
+
 
 class GameOverPopup(Popup):
     """Popup to display final scores and offer rematch."""

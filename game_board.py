@@ -93,7 +93,7 @@ class GameBoard:
             self.space_rects[i+22] = pygame.Rect(self.x, y_pos, corner_size, height)
 
 
-    def draw(self, surface, players, player_tokens, highlight_space=None):
+    def draw(self, surface, players, player_tokens, highlight_spaces=None):
         """Draw the entire board, spaces, and player tokens."""
         pygame.draw.rect(surface, COLOR_BLACK, self.board_rect)
         
@@ -116,7 +116,7 @@ class GameBoard:
             else: # bonus_cell or quiz_cell
                 self.draw_event_space(surface, rect, space_data, orientation, i)
             
-            if highlight_space == i:
+            if highlight_spaces and i in highlight_spaces:
                 s = pygame.Surface(rect.size, pygame.SRCALPHA)
                 s.fill(COLOR_HIGHLIGHT)
                 surface.blit(s, rect.topleft)
