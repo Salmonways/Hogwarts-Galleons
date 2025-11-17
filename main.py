@@ -258,7 +258,7 @@ class Game:
         player = self.get_current_player()
 
         if animation_type == "DICE":
-            self.move_player(player, sum(self.dice_roll))
+            self.move_player(player, sum(self.dice_roll), move_type='dice')
         elif animation_type == "TOKEN_MOVE":
             if player.passed_start_this_move:
                 self.handle_pass_start(player)
@@ -788,10 +788,10 @@ class Game:
         self.active_animation = self.dice_animation
         self.current_turn_state = "ANIMATING"
 
-    def move_player(self, player, steps):
+    def move_player(self, player, steps, move_type='dice'):
         path = player.get_move_path(steps)
         player_token = next(t for t in self.player_tokens if t.player == player)
-        player_token.start_move(path)
+        player_token.start_move(path, move_type)
         
         self.active_animation = player_token
         self.current_turn_state = "ANIMATING"
@@ -880,8 +880,7 @@ class Game:
         if self.selection_mode == "erised_mirror":
             self.log_panel.add_message(f"{player.house_name} teleported to {space_data['name']}!", player.color)
             player.move_to(space_index)
-            player_token = next(t for t in self.player_tokens if t.player == player)
-            player_token.pixel_pos = pygame.Vector2(self.board.space_rects[space_index].center)
+            self.move_player(player, 0, move_type='teleport')
             self.land_on_space(player) 
             
         elif self.selection_mode == "conquer_subject":
@@ -1061,14 +1060,14 @@ class Game:
 
         elif card_type == 'move_to':
             player.move_to(card['value'], no_pass_bonus=card.get('no_pass_bonus', False))
-            player_token = next(t for t in self.player_tokens if t.player == player)
-            player_token.pixel_pos = pygame.Vector2(self.board.space_rects[player.position].center)
+            self.move_player(player, 0, move_type='teleport')
             self.log_panel.add_message(f"{player.house_name} moved to {BOARD_SPACES[card['value']]['name']}.", player.color)
             self.land_on_space(player)
             return
 
         elif card_type == 'return_to_start':
             player.move_to(0, no_pass_bonus=True)
+            self.move_player(player, 0, move_type='teleport')
             self.log_panel.add_message(f"{player.house_name} returned to Start.", player.color)
             self.land_on_space(player)
             return
@@ -1082,7 +1081,7 @@ class Game:
 
         elif card_type == 'move_spaces':
             self.log_panel.add_message(f"Player moves {card['value']} extra spaces.", player.color)
-            self.move_player(player, card['value'])
+            self.move_player(player, card['value'], move_type='dice')
             return
 
         elif card_type == 'add_buff':
@@ -1295,6 +1294,7 @@ class Game:
         self.ai_action_timer = pygame.time.get_ticks() + self.ai_delay
         space = BOARD_SPACES[player.position]
 
+        # --- House-specific passive ability logic ---
         if not player.ability_used:
             if player.house_name == "Gryffindor" and player.pass_start_count >= 2 and player.check_stats_multi(2):
                 stats_to_pay = player.get_random_stat(2)
@@ -1310,22 +1310,54 @@ class Game:
                  player.buffs.append("hufflepuff_rent_block")
                  self.log_panel.add_message("AI activated Unwavering Loyalty.", player.color)
 
+        # --- Main Action Logic: Master Subject vs. Collect Stats ---
         if space["type"] == "subject" and self.get_subject_owner(player.position) is None:
             cost = space['cost'].copy()
-            use_ravenclaw = player.house_name == "Ravenclaw" and not player.ability_used and "W" in cost
-            if use_ravenclaw:
-                cost["W"] = max(0, cost["W"] - 1)
+            should_buy = False
 
-            if player.check_stats(cost) and random.random() < 0.6:
-                if use_ravenclaw: player.ability_used = True
-                use_slytherin = player.house_name == "Slytherin" and not player.ability_used
-                if use_slytherin: player.ability_used = True
-                
-                log_msg = player.master_subject(player.position, space, self.log_panel, use_ravenclaw, use_slytherin, cost)
-                self.log_panel.add_message(f"AI {log_msg}", player.color)
-                self.check_extra_turn(player)
-                return
+            # --- House-specific buying logic ---
+            if player.house_name == "Slytherin":
+                # High-VP subjects are a priority.
+                if space['vp'] >= 4:
+                    should_buy = True
+                # Otherwise, still a decent chance.
+                elif random.random() < 0.7:
+                    should_buy = True
 
+            elif player.house_name == "Ravenclaw":
+                # Will only consider buying if it can afford it.
+                if player.check_stats(cost):
+                    # If affordable, has a good chance of buying.
+                    if random.random() < 0.8:
+                        should_buy = True
+            
+            elif player.house_name == "Hufflepuff":
+                # Less aggressive, lower chance to buy.
+                if random.random() < 0.4:
+                    should_buy = True
+
+            else: # Gryffindor (default behavior)
+                if random.random() < 0.6:
+                    should_buy = True
+            
+            # --- Execute Buy Action ---
+            if should_buy:
+                # Check for discounts (Ravenclaw ability or Library Pass)
+                use_ravenclaw = player.house_name == "Ravenclaw" and not player.ability_used and "W" in cost
+                if use_ravenclaw:
+                    cost["W"] = max(0, cost["W"] - 1)
+
+                if player.check_stats(cost):
+                    if use_ravenclaw: player.ability_used = True
+                    use_slytherin = player.house_name == "Slytherin" and not player.ability_used
+                    if use_slytherin: player.ability_used = True
+                    
+                    log_msg = player.master_subject(player.position, space, self.log_panel, use_ravenclaw, use_slytherin, cost)
+                    self.log_panel.add_message(f"AI {log_msg}", player.color)
+                    self.check_extra_turn(player)
+                    return
+
+        # --- Default Action: Collect Stats ---
         stats = {"Courage": 1, "Loyalty": 1, "Wisdom": 1}
         if "study_session" in player.buffs:
             player.buffs.remove("study_session")

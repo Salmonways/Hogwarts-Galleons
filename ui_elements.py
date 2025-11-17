@@ -961,61 +961,169 @@ class DiceAnimation:
         for p in self.particles: p.draw(surface)
 
 class PlayerToken:
-    """Manages the animation and drawing of a single player's token."""
-    def __init__(self, player, space_rects):
-        self.player = player
-        self.space_rects = space_rects
-        self.anim_type = "TOKEN_MOVE"
-        self.is_finished = True
-        
-        self.pixel_pos = pygame.Vector2(self.space_rects[self.player.position].center)
-        self.move_path = []
-        self.target_pixel_pos = None
-        self.speed = 300
 
-    def start_move(self, path):
+    """Manages the animation and drawing of a single player's token."""
+
+    def __init__(self, player, space_rects):
+
+        self.player = player
+
+        self.space_rects = space_rects
+
+        self.anim_type = "TOKEN_MOVE"
+
+        self.is_finished = True
+
+        
+
+        self.pixel_pos = pygame.Vector2(self.space_rects[self.player.position].center)
+
+        self.move_path = []
+
+        self.target_pixel_pos = None
+
+        self.speed = 450  # Increased speed for quicker cell-to-cell travel
+
+        self.move_type = 'teleport'
+
+        
+
+        self.pause_duration = 0.3  # 300 ms
+
+        self.pause_timer = 0
+
+
+
+    def start_move(self, path, move_type='dice'):
+
+        self.move_type = move_type
+
         if not path:
+
             self.is_finished = True
+
             return
+
+            
+
+        if self.move_type == 'teleport':
+
+            # For teleports, just snap to the final destination
+
+            final_destination_idx = path[-1]
+
+            self.pixel_pos = pygame.Vector2(self.space_rects[final_destination_idx].center)
+
+            self.is_finished = True
+
+            return
+
+
+
         self.is_finished = False
+
         self.move_path = path
+
+        self.pause_timer = 0
+
         self._set_next_target()
 
+
+
     def _set_next_target(self):
+
         if not self.move_path:
+
             self.target_pixel_pos = None
+
             self.is_finished = True
+
             return
+
         
+
         next_space_index = self.move_path.pop(0)
+
         self.target_pixel_pos = pygame.Vector2(self.space_rects[next_space_index].center)
 
+
+
     def update(self, dt=None):
+
         if self.is_finished or not self.target_pixel_pos:
+
             return
 
+
+
         if dt is None:
+
             dt = 1/FPS
 
+
+
+        # Handle pause logic
+
+        if self.pause_timer > 0:
+
+            self.pause_timer -= dt
+
+            if self.pause_timer <= 0:
+
+                self._set_next_target()
+
+            return
+
+
+
         direction = self.target_pixel_pos - self.pixel_pos
+
         distance = direction.length()
 
+
+
         if distance < self.speed * dt:
+
             self.pixel_pos = self.target_pixel_pos
-            self._set_next_target()
+
+            # If it's a dice move and there are more cells to visit, pause
+
+            if self.move_type == 'dice' and self.move_path:
+
+                self.pause_timer = self.pause_duration
+
+            else:
+
+                self._set_next_target()
+
         else:
+
             self.pixel_pos += direction.normalize() * self.speed * dt
 
+
+
     def draw(self, surface, player_tokens):
+
         num_on_space = 0
+
         for p_token in player_tokens:
+
              if p_token.player.position == self.player.position:
+
                  num_on_space += 1
+
         
+
         offset_x = (self.player.turn_order % 2) * 15 - 7
+
         offset_y = (self.player.turn_order // 2) * 15 - 7
+
+
 
         final_pos = (self.pixel_pos.x + offset_x, self.pixel_pos.y + offset_y)
 
+
+
         pygame.draw.circle(surface, self.player.color, final_pos, 10)
+
         pygame.draw.circle(surface, COLOR_WHITE, final_pos, 10, 2)
