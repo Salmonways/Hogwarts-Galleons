@@ -138,8 +138,8 @@ BOARD_SPACES = [
 
     # 15–20: Top Row (R → L) - 6 spaces
     {"name": "Quiz", "type": "quiz_cell", "quiz_house": "Hufflepuff", "color": COLOR_GOLD, "image": "assets/cells/quiz_yellow.png", "description": "If correct +2 stats, otherwise -2 stats"},
-    {"name": "Enchantment Workshop", "type": "subject", "cost": {"A": 3, "W": 2}, "vp": 8, "color": COLOR_GREEN, "image": "assets/subjects/enchantment_workshop.png"},
-    {"name": "Forbidden Forest", "type": "subject", "cost": {"C": 2, "A": 2}, "vp": 8, "color": COLOR_RED, "image": "assets/subjects/forbidden_forest.png"},
+    {"name": "Enchantment Workshop", "type": "subject", "cost": {"A": 3, "W": 1, "L": 2}, "vp": 8, "color": COLOR_GREEN, "image": "assets/subjects/enchantment_workshop.png"},
+    {"name": "Forbidden Forest", "type": "subject", "cost": {"C": 2, "A": 1, "L": 3}, "vp": 8, "color": COLOR_RED, "image": "assets/subjects/forbidden_forest.png"},
     {"name": "Bonus", "type": "bonus_cell", "color": COLOR_GOLD, "image": "assets/cells/bonus.png", "description": "Draw a card, effect immediately"},
     {"name": "Care of Magical Creatures", "type": "subject", "cost": {"L": 3, "C": 1}, "vp": 5, "color": COLOR_YELLOW, "image": "assets/subjects/care_of_magical_creatures.png"},
     {"name": "History of Magic", "type": "subject", "cost": {"W": 2, "L": 1}, "vp": 4, "color": COLOR_BLUE, "image": "assets/subjects/history_of_magic.png"},
@@ -163,7 +163,7 @@ BONUS_CARDS = [
     {"title": "Golden Snitch Bonus", "effect": "Gain +2 A and +2 L.", "type": "stat_change", "value": {"Ambitious": 2, "Loyalty": 2}},
     {"title": "Skip or Pay", "effect": "Choose skip 1 turn or pay 2 stats (any types).", "type": "choice_skip_or_pay", "value": 2},
     {"title": "Reroll the Dice", "effect": "Roll again immediately and move.", "type": "reroll"},
-    {"title": "Potion Stat Swap", "effect": "Swap 2 stats with any player.", "type": "swap_stats", "value": 2},
+    {"title": "Potion Stat Swap", "effect": "Swap 2 stats with left or right player (you choose side).", "type": "swap_stats", "value": 2},
     {"title": "Patronus Charm Success", "effect": "Gain +2 W and +1 C.", "type": "stat_change", "value": {"Wisdom": 2, "Courage": 1}},
     {"title": "Lost from the Marauder’s Map", "effect": "Return to Start (no Start bonus).", "type": "move_to", "value": 0, "no_pass_bonus": True},
     {"title": "Locomotor Mortis", "effect": "The next player skips their next turn.", "type": "skip_next_player"},

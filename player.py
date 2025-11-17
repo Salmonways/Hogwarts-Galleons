@@ -132,7 +132,12 @@ class Player:
             if current_pos == 0:
                 self.passed_start_this_move = True
         
-        self.position = path[-1] if path else self.position
+        final_position = path[-1] if path else self.position
+        # A "pass" only counts if you don't land on the start space.
+        if self.passed_start_this_move and final_position == 0:
+            self.passed_start_this_move = False
+            
+        self.position = final_position
         return path
 
     def move_to(self, position, no_pass_bonus=False):

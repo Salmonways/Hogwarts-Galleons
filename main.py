@@ -190,67 +190,75 @@ class Game:
 
     def run(self):
         """Main game loop."""
-        while True:
-            events = pygame.event.get()
-            mouse_pos = pygame.mouse.get_pos()
-            dt = self.clock.tick(FPS) / 1000.0
+        try:
+            while True:
+                events = pygame.event.get()
+                mouse_pos = pygame.mouse.get_pos()
+                dt = self.clock.tick(FPS) / 1000.0
 
-            for event in events:
-                if event.type == pygame.QUIT:
-                    pygame.quit()
-                    sys.exit()
+                for event in events:
+                    if event.type == pygame.QUIT:
+                        pygame.quit()
+                        sys.exit()
 
-                if event.type == SONG_END and self.game_state == "GAME_BOARD":
-                    self.handle_song_end()
+                    if event.type == SONG_END and self.game_state == "GAME_BOARD":
+                        self.handle_song_end()
 
-                self.log_panel.handle_event(event)
+                    self.log_panel.handle_event(event)
+
+                    if self.active_animation:
+                        continue
+                    
+                    if self.active_popup:
+                        popup_result = self.active_popup.handle_event(event)
+                        if popup_result is not None:
+                            self.handle_popup_result(popup_result)
+                        continue
+
+                    if self.game_state == "MAIN_MENU":
+                        self.handle_menu_events(event)
+                    elif self.game_state == "TUTORIAL":
+                        self.handle_tutorial_events(event)
+                    elif self.game_state == "HOUSE_SELECT":
+                        self.handle_house_select_events(event)
+                    elif self.game_state == "GAME_BOARD":
+                        self.handle_game_board_events(event)
 
                 if self.active_animation:
-                    continue
-                
-                if self.active_popup:
-                    popup_result = self.active_popup.handle_event(event)
-                    if popup_result is not None:
-                        self.handle_popup_result(popup_result)
-                    continue
+                    self.active_animation.update(dt)
+                    if self.active_animation.is_finished:
+                        self.handle_animation_finish()
+                elif self.game_state == "GAME_BOARD":
+                    self.update_game_board(mouse_pos)
+
+                self.screen.fill(COLOR_BLACK)
 
                 if self.game_state == "MAIN_MENU":
-                    self.handle_menu_events(event)
+                    self.draw_main_menu(mouse_pos)
                 elif self.game_state == "TUTORIAL":
-                    self.handle_tutorial_events(event)
+                    self.draw_tutorial_page(mouse_pos)
                 elif self.game_state == "HOUSE_SELECT":
-                    self.handle_house_select_events(event)
+                    self.draw_house_select(mouse_pos)
                 elif self.game_state == "GAME_BOARD":
-                    self.handle_game_board_events(event)
+                    self.draw_game_board(mouse_pos)
 
-            if self.active_animation:
-                self.active_animation.update(dt)
-                if self.active_animation.is_finished:
-                    self.handle_animation_finish()
-            elif self.game_state == "GAME_BOARD":
-                self.update_game_board(mouse_pos)
+                if self.active_popup:
+                    self.active_popup.draw(self.screen, mouse_pos)
+                
+                if self.active_animation:
+                    if isinstance(self.active_animation, PlayerToken):
+                        self.active_animation.draw(self.screen, self.player_tokens)
+                    else:
+                        self.active_animation.draw(self.screen)
 
-            self.screen.fill(COLOR_BLACK)
-
-            if self.game_state == "MAIN_MENU":
-                self.draw_main_menu(mouse_pos)
-            elif self.game_state == "TUTORIAL":
-                self.draw_tutorial_page(mouse_pos)
-            elif self.game_state == "HOUSE_SELECT":
-                self.draw_house_select(mouse_pos)
-            elif self.game_state == "GAME_BOARD":
-                self.draw_game_board(mouse_pos)
-
-            if self.active_popup:
-                self.active_popup.draw(self.screen, mouse_pos)
-            
-            if self.active_animation:
-                if isinstance(self.active_animation, PlayerToken):
-                    self.active_animation.draw(self.screen, self.player_tokens)
-                else:
-                    self.active_animation.draw(self.screen)
-
-            pygame.display.flip()
+                pygame.display.flip()
+        except Exception as e:
+            with open("crash_log.txt", "w") as f:
+                import traceback
+                f.write(f"An error occurred: {e}\n")
+                f.write(traceback.format_exc())
+            pygame.quit()
+            sys.exit()
 
     def handle_animation_finish(self):
         animation_type = self.active_animation.anim_type
@@ -261,6 +269,7 @@ class Game:
             self.move_player(player, sum(self.dice_roll), move_type='dice')
         elif animation_type == "TOKEN_MOVE":
             if player.passed_start_this_move:
+                self.current_turn_state = "PASS_START_GAIN"
                 self.handle_pass_start(player)
             else:
                 self.current_turn_state = "ROLLED"
@@ -281,7 +290,7 @@ class Game:
             self.active_popup = None
             if self.current_turn_state == "START":
                 if not player.is_ai: self.current_turn_state = "ROLL"
-            elif self.current_turn_state in ["ROLLED", "PASS_START_GAIN", "AFTER_ACTION"]:
+            elif self.current_turn_state in ["ROLLED", "AFTER_ACTION"]:
                 self.land_on_space(player)
             elif self.current_turn_state == "START_HERE_GAIN":
                 self.current_turn_state = "END"
@@ -309,15 +318,19 @@ class Game:
                 self.log_panel.add_message(f"{player.house_name} did not select any stats.", player.color)
                 if self.current_turn_state == "ACTION_COLLECT":
                     self.current_turn_state = "ACTION"
+                elif self.current_turn_state == "PASS_START_GAIN":
+                    self.current_turn_state = "ROLLED"
                 return
 
-            if self.current_turn_state in ["PASS_START_GAIN", "START_HERE_GAIN"]:
+            if self.current_turn_state == "PASS_START_GAIN":
                 log_msg = player.add_stats(stats)
                 self.log_panel.add_message(f"{player.house_name} {log_msg}.", player.color)
-                if self.current_turn_state == "START_HERE_GAIN":
-                    self.current_turn_state = "END"
-                else:
-                    self.land_on_space(player)
+                self.current_turn_state = "ROLLED"
+
+            elif self.current_turn_state == "START_HERE_GAIN":
+                log_msg = player.add_stats(stats)
+                self.log_panel.add_message(f"{player.house_name} {log_msg}.", player.color)
+                self.current_turn_state = "END"
 
             elif self.current_turn_state == "ACTION_COLLECT":
                 log_msg = player.add_stats(stats)
@@ -753,11 +766,11 @@ class Game:
         player.action_taken_this_turn = False
         self.collect_stats_button.text = "Collect Stats"
 
-        self.log_panel.add_message(f"--- {player.house_name}'s Turn ---", player.color)
+        self.log_panel.add_message(f"- Starting turn for {player.house_name} (Turn {self.current_player_index}) -", player.color)
 
         if player.skip_next_turn:
             player.skip_next_turn = False
-            self.log_panel.add_message(f"{player.house_name} skips their turn.", player.color)
+            self.log_panel.add_message(f"{player.house_name} skips their turn (skip_next_turn was True).", player.color)
             if not player.is_ai:
                 self.generic_popup.activate("Turn Skipped", "You skip this turn!")
                 self.active_popup = self.generic_popup
@@ -870,13 +883,6 @@ class Game:
                 self.current_turn_state = "ACTION"
             else:
                 self.pay_rent(player, owner, space)
-        
-        if self.active_popup is None and self.current_turn_state not in ["SELECT_SPACE", "END", "RENT_PAY", "QUIZ", "BONUS", "START_HERE_GAIN"]:
-            # For ACTION states, we wait for player input (human) or the AI timer. Don't auto-advance.
-            if self.current_turn_state in ["ACTION", "EXTRA_ACTION"]:
-                pass
-            else:
-                self.check_extra_turn(player)
 
     def handle_space_selection(self, player, space_index):
         self.highlighted_spaces = None
@@ -921,12 +927,11 @@ class Game:
         if not self.game_end_triggered and player.player_id == self.first_player_index and player.pass_start_count >= 3:
             self.trigger_end_game(player)
 
-        self.current_turn_state = "PASS_START_GAIN"
+        # Give +4 stats for passing start
+        self.log_panel.add_message(f"{player.house_name} gets a bonus for passing Start!", player.color)
         if not player.is_ai:
-            self.stat_collect_popup.activate_mode("gain", 4)
+            self.stat_collect_popup.activate_mode("gain", 4, title="Passed Start! Gain 4 Stats")
             self.active_popup = self.stat_collect_popup
-        else:
-            self.run_ai_pass_start(player)
 
     def use_ability(self, player):
         if player.ability_used:
@@ -1038,6 +1043,7 @@ class Game:
     def draw_bonus_card(self, player):
         card = random.choice(BONUS_CARDS).copy()
         self.log_panel.add_message(f"{player.house_name} drew Bonus Card: {card['title']}", player.color)
+        self.log_panel.add_message(f"Effect: {card['effect']}", COLOR_GOLD)
         self.bonus_card_cache = card
 
         if player.is_ai:
@@ -1145,6 +1151,7 @@ class Game:
             self.ai_state_cache = {"question": question}
 
     def next_turn(self):
+        self.log_panel.add_message("Advancing to next turn...", COLOR_WHITE)
         if self.game_end_triggered:
             self.final_turns_remaining -= 1
             if self.final_turns_remaining < 0:
@@ -1216,8 +1223,8 @@ class Game:
             stat = random.choice(list(player.stats.keys()))
             stats_to_gain[stat] = stats_to_gain.get(stat, 0) + 1
         log_msg = player.add_stats(stats_to_gain)
-        self.log_panel.add_message(f"AI {log_msg}.", player.color)
-        self.land_on_space(player)
+        self.log_panel.add_message(f"AI {log_msg} from passing Start.", player.color)
+        self.current_turn_state = "ROLLED"
 
     def run_ai_start_here(self, player):
         self.ai_action_timer = pygame.time.get_ticks() + self.ai_delay
