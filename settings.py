@@ -138,8 +138,8 @@ BOARD_SPACES = [
 
     # 15–20: Top Row (R → L) - 6 spaces
     {"name": "Quiz", "type": "quiz_cell", "quiz_house": "Hufflepuff", "color": COLOR_GOLD, "image": "assets/cells/quiz_yellow.png", "description": "If correct +2 stats, otherwise -2 stats"},
-    {"name": "Enchantment Workshop", "type": "subject", "cost": {"A": 3, "W": 1, "L": 2}, "vp": 8, "color": COLOR_GREEN, "image": "assets/subjects/enchantment_workshop.png"},
-    {"name": "Forbidden Forest", "type": "subject", "cost": {"C": 2, "A": 1, "L": 3}, "vp": 8, "color": COLOR_RED, "image": "assets/subjects/forbidden_forest.png"},
+    {"name": "Enchantment Workshop", "type": "subject", "cost": {"A": 3, "W": 2}, "vp": 8, "color": COLOR_GREEN, "image": "assets/subjects/enchantment_workshop.png"},
+    {"name": "Forbidden Forest", "type": "subject", "cost": {"C": 2, "A": 2}, "vp": 8, "color": COLOR_RED, "image": "assets/subjects/forbidden_forest.png"},
     {"name": "Bonus", "type": "bonus_cell", "color": COLOR_GOLD, "image": "assets/cells/bonus.png", "description": "Draw a card, effect immediately"},
     {"name": "Care of Magical Creatures", "type": "subject", "cost": {"L": 3, "C": 1}, "vp": 5, "color": COLOR_YELLOW, "image": "assets/subjects/care_of_magical_creatures.png"},
     {"name": "History of Magic", "type": "subject", "cost": {"W": 2, "L": 1}, "vp": 4, "color": COLOR_BLUE, "image": "assets/subjects/history_of_magic.png"},
