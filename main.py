@@ -393,7 +393,7 @@ class Game:
                 self.stat_collect_popup.activate_mode("gain", 2, title="Correct! Gain 2 Stats")
             else:
                 self.log_panel.add_message(f"{player.house_name} answered the quiz incorrectly!", player.color)
-                self.stat_collect_popup.activate_mode("lose", 2, player.stats, title="Incorrect! Lose 2 Stats")
+                self.stat_collect_popup.activate_mode("lose", 2, player.stats, title="Incorrect! Lose 2 Stats", force_allow=True)
             self.active_popup = self.stat_collect_popup
             self.current_turn_state = "QUIZ_REWARD"
 
@@ -416,7 +416,7 @@ class Game:
                     self.log_panel.add_message(f"{player.house_name} chose to skip their next turn.", player.color)
                     self.current_turn_state = "END"
                 else:
-                    self.stat_collect_popup.activate_mode("pay", 2, player.stats)
+                    self.stat_collect_popup.activate_mode("pay", 2, player.stats, force_allow=True)
                     self.active_popup = self.stat_collect_popup
                     self.current_turn_state = "BONUS_PAY"
             
@@ -809,7 +809,6 @@ class Game:
 
         if space["type"] == "corner":
             if space["name"] == "Start Here!":
-                self.log_panel.add_message(f"Buffs: {player.buffs}", COLOR_YELLOW) # Debug
                 if "no_start_bonus" in player.buffs:
                     player.buffs.remove("no_start_bonus")
                     self.log_panel.add_message("...but gets no bonus this time.", player.color)
@@ -930,7 +929,7 @@ class Game:
 
             if player.check_stats_multi(2):
                 self.log_panel.add_message(f"{player.house_name} is using Bravery Surge!", player.color)
-                self.stat_collect_popup.activate_mode("pay", 2, player.stats)
+                self.stat_collect_popup.activate_mode("pay", 2, player.stats, force_allow=True)
                 self.active_popup = self.stat_collect_popup
                 self.current_turn_state = "ABILITY_GRYFFINDOR"
             else:
@@ -1019,7 +1018,7 @@ class Game:
                 self.active_popup = self.rent_popup
             else:
                 # No options, go directly to payment
-                self.stat_collect_popup.activate_mode("pay", rent_amount, payer.stats)
+                self.stat_collect_popup.activate_mode("pay", rent_amount, payer.stats, force_allow=True)
                 self.active_popup = self.stat_collect_popup
 
     def draw_bonus_card(self, player):
