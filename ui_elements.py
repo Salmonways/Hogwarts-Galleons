@@ -677,7 +677,7 @@ class TargetPlayerPopup(Popup):
 class FelixFelicisPopup(Popup):
     """A popup for the Felix Felicis effect to choose dice rolls."""
     def __init__(self):
-        super().__init__("Felix Felicis", "Choose your roll for the first die.", width=500, height=350)
+        super().__init__("Felix Felicis", "Choose your roll for the first die.", width=500, height=400)
         self.buttons = []
         self.selected_value = None
         
@@ -685,7 +685,8 @@ class FelixFelicisPopup(Popup):
         btn_padding = 20
         start_x = self.rect.centerx - (3 * btn_width + 2 * btn_padding) / 2
         
-        y1 = self.y + 150
+        # Reposition buttons to prevent overlap
+        y1 = self.y + 140
         y2 = y1 + btn_height + btn_padding
 
         for i in range(1, 4): # Buttons 1, 2, 3
@@ -704,7 +705,20 @@ class FelixFelicisPopup(Popup):
 
     def draw(self, surface, mouse_pos):
         if not self.is_active: return
-        super().draw(surface, mouse_pos) # Draws background, title, message
+        
+        # Draw background and title from parent
+        overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 180))
+        surface.blit(overlay, (0, 0))
+        pygame.draw.rect(surface, COLOR_DARK_GREY, self.rect, border_radius=15)
+        pygame.draw.rect(surface, COLOR_GOLD, self.rect, 5, border_radius=15)
+        title_surf = FONT_MEDIUM.render(self.title, True, COLOR_GOLD)
+        title_rect = title_surf.get_rect(center=(self.rect.centerx, self.y + 40))
+        surface.blit(title_surf, title_rect)
+
+        # Draw message in a specific area to avoid overlap
+        msg_rect = pygame.Rect(self.x + 20, self.y + 80, self.width - 40, 50)
+        draw_text_wrapped(surface, self.message, FONT_SMALL, COLOR_WHITE, msg_rect, center_align=True)
 
         for btn in self.buttons:
             if self.selected_value and btn.text == str(self.selected_value):
