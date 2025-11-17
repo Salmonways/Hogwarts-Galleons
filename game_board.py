@@ -267,7 +267,7 @@ class GameBoard:
                 pygame.draw.circle(icon_surf, (*COLOR_RED, 200), (14, 14), 14)
 
                 # Render the 'x2' text
-                x2_font = pygame.font.Font(FONT_PATH_BOLD, 20)
+                x2_font = pygame.font.Font(resource_path("assets/font.ttf"), 20)
                 x2_surf = x2_font.render("x2", True, COLOR_WHITE)
                 x2_rect = x2_surf.get_rect(center=(14, 14))
                 icon_surf.blit(x2_surf, x2_rect)
