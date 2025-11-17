@@ -271,7 +271,9 @@ class Game:
 
         if result == "back":
             self.active_popup = None
-            if self.current_turn_state in ["ACTION_COLLECT", "ACTION_MASTER", "ABILITY_GRYFFINDOR"]:
+            if self.current_turn_state == "START_HERE_GAIN":
+                self.current_turn_state = "END"
+            elif self.current_turn_state in ["ACTION_COLLECT", "ACTION_MASTER", "ABILITY_GRYFFINDOR"]:
                 self.current_turn_state = "ACTION"
             return
 
@@ -279,8 +281,10 @@ class Game:
             self.active_popup = None
             if self.current_turn_state == "START":
                 if not player.is_ai: self.current_turn_state = "ROLL"
-            elif self.current_turn_state in ["ROLLED", "PASS_START_GAIN", "START_HERE_GAIN", "AFTER_ACTION"]:
+            elif self.current_turn_state in ["ROLLED", "PASS_START_GAIN", "AFTER_ACTION"]:
                 self.land_on_space(player)
+            elif self.current_turn_state == "START_HERE_GAIN":
+                self.current_turn_state = "END"
             elif self.current_turn_state == "HAUNTED_END":
                 self.current_turn_state = "END"
             elif self.current_turn_state == "NOT_ENOUGH_STATS":
@@ -791,7 +795,10 @@ class Game:
     def move_player(self, player, steps, move_type='dice'):
         path = player.get_move_path(steps)
         player_token = next(t for t in self.player_tokens if t.player == player)
-        player_token.start_move(path, move_type)
+        
+        # For dice moves, use pause. For teleports, slide smoothly.
+        use_pause = (move_type == 'dice')
+        player_token.start_move(path, use_pause=use_pause)
         
         self.active_animation = player_token
         self.current_turn_state = "ANIMATING"
@@ -878,9 +885,17 @@ class Game:
         
         if self.selection_mode == "erised_mirror":
             self.log_panel.add_message(f"{player.house_name} teleported to {space_data['name']}!", player.color)
-            player.move_to(space_index)
-            self.move_player(player, 0, move_type='teleport')
-            self.land_on_space(player) 
+            
+            # Update player's logical position and prevent start bonus
+            player.move_to(space_index, no_pass_bonus=True)
+            
+            # Start a smooth slide animation
+            player_token = next(t for t in self.player_tokens if t.player == player)
+            player_token.start_move([space_index], use_pause=False)
+            
+            self.active_animation = player_token
+            self.current_turn_state = "ANIMATING" # Wait for animation to finish
+            # handle_animation_finish will call land_on_space after this
             
         elif self.selection_mode == "conquer_subject":
             if space_index in player.owned_subjects:

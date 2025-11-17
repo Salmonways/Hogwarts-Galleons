@@ -103,10 +103,10 @@ BOARD_SPACES = [
     {"name": "Start Here!", "type": "corner", "image": "assets/corners/start.png"},
 
     # 1–6: Bottom Row (L → R) - 6 spaces
-    {"name": "Astronomy Tower", "type": "subject", "cost": {"A": 1, "L": 4}, "vp": 9, "color": COLOR_GREEN, "image": "assets/subjects/astronomy_tower.png"},
+    {"name": "Astronomy Tower", "type": "subject", "cost": {"A": 4}, "vp": 9, "color": COLOR_GREEN, "image": "assets/subjects/astronomy_tower.png"},
     {"name": "Bonus", "type": "bonus_cell", "color": COLOR_GOLD, "image": "assets/cells/bonus.png", "description": "Draw a card, effect immediately"},
-    {"name": "DADA Advanced", "type": "subject", "cost": {"C": 1, "A": 4}, "vp": 10, "color": COLOR_RED, "image": "assets/subjects/dada_advanced.png"},
-    {"name": "Muggle Studies", "type": "subject", "cost": {"L": 1, "W": 1}, "vp": 5, "color": COLOR_YELLOW, "image": "assets/subjects/muggle_studies.png"},
+    {"name": "DADA Advanced", "type": "subject", "cost": {"C": 4, "W": 1}, "vp": 10, "color": COLOR_RED, "image": "assets/subjects/dada_advanced.png"},
+    {"name": "Muggle Studies", "type": "subject", "cost": {"L": 3, "W": 1}, "vp": 5, "color": COLOR_YELLOW, "image": "assets/subjects/muggle_studies.png"},
     {"name": "Quiz", "type": "quiz_cell", "quiz_house": "Slytherin", "color": COLOR_GOLD, "image": "assets/cells/quiz_green.png", "description": "If correct +2 stats, otherwise -2 stats"},
     {"name": "Library", "type": "subject", "cost": {"W": 2, "L": 2}, "vp": 6, "color": COLOR_BLUE, "image": "assets/subjects/library.png"},
 
@@ -116,21 +116,21 @@ BOARD_SPACES = [
     # 8–13: Right Row (Bottom → Top) - 6 spaces
     {"name": "Chamber of Secrets", "type": "subject", "cost": {"A": 5}, "vp": 10, "color": COLOR_GREEN, "image": "assets/subjects/chamber_of_secrets.png"},
     {"name": "Quiz", "type": "quiz_cell", "quiz_house": "Ravenclaw", "color": COLOR_GOLD, "image": "assets/cells/quiz_blue.png", "description": "If correct +2 stats, otherwise -2 stats"},
-    {"name": "Great Hall", "type": "subject", "cost": {"W": 2, "L": 1}, "vp": 9, "color": COLOR_YELLOW, "image": "assets/subjects/great_hall.png"},
+    {"name": "Great Hall", "type": "subject", "cost": {"L": 4}, "vp": 9, "color": COLOR_YELLOW, "image": "assets/subjects/great_hall.png"},
     {"name": "Bonus", "type": "bonus_cell", "color": COLOR_GOLD, "image": "assets/cells/bonus.png", "description": "Draw a card, effect immediately"},
     {"name": "Quidditch Match", "type": "subject", "cost": {"C": 3, "L": 2}, "vp": 7, "color": COLOR_RED , "image": "assets/subjects/quidditch_match.png"},
-    {"name": "Transfiguration", "type": "subject", "cost": {"W": 2, "L": 2}, "vp": 6, "color": COLOR_BLUE, "image": "assets/subjects/transfiguration.png"},
+    {"name": "Transfiguration", "type": "subject", "cost": {"W": 3, "C": 1}, "vp": 6, "color": COLOR_BLUE, "image": "assets/subjects/transfiguration.png"},
 
     # 14: Corner (Top-Right)
     {"name": "Conquer Subject", "type": "corner", "image": "assets/corners/conquer_subject.png"},
 
     # 15–20: Top Row (R → L) - 6 spaces
     {"name": "Quiz", "type": "quiz_cell", "quiz_house": "Hufflepuff", "color": COLOR_GOLD, "image": "assets/cells/quiz_yellow.png", "description": "If correct +2 stats, otherwise -2 stats"},
-    {"name": "Enchantment Workshop", "type": "subject", "cost": {"A": 3, "W": 1, "L": 2}, "vp": 8, "color": COLOR_GREEN, "image": "assets/subjects/enchantment_workshop.png"},
-    {"name": "Forbidden Forest", "type": "subject", "cost": {"C": 2, "A": 1, "L": 3}, "vp": 8, "color": COLOR_RED, "image": "assets/subjects/forbidden_forest.png"},
+    {"name": "Enchantment Workshop", "type": "subject", "cost": {"A": 3, "W": 2}, "vp": 8, "color": COLOR_GREEN, "image": "assets/subjects/enchantment_workshop.png"},
+    {"name": "Forbidden Forest", "type": "subject", "cost": {"C": 2, "A": 2}, "vp": 8, "color": COLOR_RED, "image": "assets/subjects/forbidden_forest.png"},
     {"name": "Bonus", "type": "bonus_cell", "color": COLOR_GOLD, "image": "assets/cells/bonus.png", "description": "Draw a card, effect immediately"},
     {"name": "Care of Magical Creatures", "type": "subject", "cost": {"L": 3, "C": 1}, "vp": 5, "color": COLOR_YELLOW, "image": "assets/subjects/care_of_magical_creatures.png"},
-    {"name": "History of Magic", "type": "subject", "cost": {"W": 1, "L": 2, "C": 1}, "vp": 4, "color": COLOR_BLUE, "image": "assets/subjects/history_of_magic.png"},
+    {"name": "History of Magic", "type": "subject", "cost": {"W": 2, "L": 1}, "vp": 4, "color": COLOR_BLUE, "image": "assets/subjects/history_of_magic.png"},
 
     # 21: Corner (Top-Left)
     {"name": "Haunted!", "type": "corner", "image": "assets/corners/haunted.png"},
