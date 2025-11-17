@@ -1185,6 +1185,22 @@ class Game:
         self.game_over_popup.activate(final_scores)
         self.active_popup = self.game_over_popup
         
+    def get_default_board_order(self, index):
+        """Return a number representing the default selection priority of a space."""
+        # 1. Bottom row: left to right (indices 1-6) -> order 0-5
+        if 1 <= index <= 6:
+            return index - 1
+        # 2. Right row: bottom to top (indices 14-7) -> order 6-13
+        elif 7 <= index <= 14:
+            return 6 + (14 - index)
+        # 3. Top row: right to left (indices 21-15) -> order 14-20
+        elif 15 <= index <= 21:
+            return 14 + (21 - index)
+        # 4. Left row: top to bottom (indices 22-28) -> order 21-27
+        elif 22 <= index <= 28:
+            return 21 + (index - 22)
+        return 100 # Should not happen for subjects
+
     # --- AI Turn Logic ---
     def run_ai_turn_start(self, player):
         self.ai_action_timer = pygame.time.get_ticks() + self.ai_delay
@@ -1304,10 +1320,43 @@ class Game:
             self.handle_space_selection(player, target_space_idx)
 
         elif self.selection_mode == "conquer_subject":
-            if player.owned_subjects:
-                subject_to_double = random.choice(player.owned_subjects)
-                player.doubled_subjects.append(subject_to_double)
-                self.log_panel.add_message(f"AI doubled rent on {BOARD_SPACES[subject_to_double]['name']}.", player.color)
+            if not player.owned_subjects:
+                self.log_panel.add_message(f"AI has no subjects to conquer.", player.color)
+                self.current_turn_state = "END"
+                return
+
+            owned_subject_details = []
+            for subj_idx in player.owned_subjects:
+                space_data = BOARD_SPACES[subj_idx]
+                details = {
+                    'index': subj_idx,
+                    'vp': space_data['vp'],
+                    'cost': sum(space_data['cost'].values()),
+                    'is_top_row': 15 <= subj_idx <= 21,  # For Gryffindor
+                    'default_order': self.get_default_board_order(subj_idx)
+                }
+                owned_subject_details.append(details)
+
+            # Sorting based on house personality
+            if player.house_name == "Gryffindor":
+                owned_subject_details.sort(key=lambda x: (-x['is_top_row'], x['default_order']))
+            elif player.house_name == "Hufflepuff":
+                owned_subject_details.sort(key=lambda x: (x['cost'], x['default_order']))
+            elif player.house_name == "Ravenclaw":
+                owned_subject_details.sort(key=lambda x: (-x['vp'], x['default_order']))
+            elif player.house_name == "Slytherin":
+                owned_subject_details.sort(key=lambda x: (-x['cost'], x['default_order']))
+            else:
+                owned_subject_details.sort(key=lambda x: x['default_order'])
+
+            subject_to_double = owned_subject_details[0]['index']
+
+            # Clear any existing doubled subjects across all players
+            for p in self.players:
+                p.doubled_subjects.clear()
+
+            player.doubled_subjects.append(subject_to_double)
+            self.log_panel.add_message(f"AI chose to double the rent on {BOARD_SPACES[subject_to_double]['name']}.", player.color)
             self.current_turn_state = "END"
 
     def run_ai_action(self, player):

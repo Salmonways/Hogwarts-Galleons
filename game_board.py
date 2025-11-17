@@ -233,38 +233,47 @@ class GameBoard:
             surface.blit(surf, surf_rect)
             
     def draw_ownership(self, surface, players):
-        """Draw a small marker on owned properties and x2 indicator."""
+        """Draw a small marker on owned properties and a 'x2' indicator."""
         for player in players:
+            # Draw ownership bars
             for space_idx in player.owned_subjects:
                 if BOARD_SPACES[space_idx]["type"] == "subject":
                     rect = self.space_rects[space_idx]
+                    inset = 2  # Match border width
                     
-                    inset = 2 # Match border width
-                    if 1 <= space_idx <= 6: # Bottom row
+                    # Determine orientation
+                    orientation = 'bottom'
+                    if 8 <= space_idx <= 13: orientation = 'right'
+                    elif 15 <= space_idx <= 20: orientation = 'top'
+                    elif 22 <= space_idx <= 27: orientation = 'left'
+
+                    if orientation == 'bottom':
                         marker_rect = pygame.Rect(rect.x + inset, rect.bottom - 8 - inset, rect.width - inset*2, 8)
-                    elif 8 <= space_idx <= 13: # Right row
+                    elif orientation == 'right':
                         marker_rect = pygame.Rect(rect.right - 8 - inset, rect.y + inset, 8, rect.height - inset*2)
-                    elif 15 <= space_idx <= 20: # Top row
+                    elif orientation == 'top':
                         marker_rect = pygame.Rect(rect.x + inset, rect.y + inset, rect.width - inset*2, 8)
-                    else: # 22-27 Left row
+                    else:  # left
                         marker_rect = pygame.Rect(rect.x + inset, rect.y + inset, 8, rect.height - inset*2)
                     
                     pygame.draw.rect(surface, player.color, marker_rect)
 
+            # Draw 'x2' icon on doubled subjects
             for space_idx in player.doubled_subjects:
                 rect = self.space_rects[space_idx]
-                x2_surf = FONT_SMALL.render("x2", True, COLOR_WHITE)
                 
-                if 1 <= space_idx <= 6: # Bottom row
-                    x2_rect = x2_surf.get_rect(topright=(rect.right - 5, rect.y + 5))
-                elif 8 <= space_idx <= 13: # Right row
-                    x2_rect = x2_surf.get_rect(bottomright=(rect.right - 5, rect.bottom - 5))
-                elif 15 <= space_idx <= 20: # Top row
-                    x2_rect = x2_surf.get_rect(bottomright=(rect.right - 5, rect.bottom - 5))
-                else: # Left row
-                    x2_rect = x2_surf.get_rect(topright=(rect.right - 5, rect.y + 5))
+                # Create a semi-transparent red background for the icon
+                icon_surf = pygame.Surface((28, 28), pygame.SRCALPHA)
+                pygame.draw.circle(icon_surf, (*COLOR_RED, 200), (14, 14), 14)
+
+                # Render the 'x2' text
+                x2_font = pygame.font.Font(FONT_PATH_BOLD, 20)
+                x2_surf = x2_font.render("x2", True, COLOR_WHITE)
+                x2_rect = x2_surf.get_rect(center=(14, 14))
+                icon_surf.blit(x2_surf, x2_rect)
                 
-                surface.blit(x2_surf, x2_rect)
+                # Position it in the top-right corner of the cell
+                surface.blit(icon_surf, (rect.right - 30, rect.top + 2))
 
     def get_space_at(self, mouse_pos):
         """Return the index of the space at the mouse position, or None."""

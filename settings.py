@@ -151,7 +151,7 @@ BONUS_CARDS = [
     {"title": "Golden Snitch Bonus", "effect": "Gain +2 A and +2 L.", "type": "stat_change", "value": {"Ambitious": 2, "Loyalty": 2}},
     {"title": "Skip or Pay", "effect": "Choose skip 1 turn or pay 2 stats (any types).", "type": "choice_skip_or_pay", "value": 2},
     {"title": "Reroll the Dice", "effect": "Roll again immediately and move.", "type": "reroll"},
-    {"title": "Potion Stat Swap", "effect": "Swap 2 stats with left or right player (you choose side).", "type": "swap_stats", "value": 2},
+    {"title": "Potion Stat Swap", "effect": "Swap 2 stats with any player.", "type": "swap_stats", "value": 2},
     {"title": "Patronus Charm Success", "effect": "Gain +2 W and +1 C.", "type": "stat_change", "value": {"Wisdom": 2, "Courage": 1}},
     {"title": "Lost from the Marauder’s Map", "effect": "Return to Start (no Start bonus).", "type": "move_to", "value": 0, "no_pass_bonus": True},
     {"title": "Locomotor Mortis", "effect": "The next player skips their next turn.", "type": "skip_next_player"},
