@@ -1073,6 +1073,12 @@ class Game:
             return
 
         elif card_type == 'skip_next_player':
+            # FIX: Add a special case for "Broom Boost" if it's misidentified.
+            if card['title'] == 'Broom Boost':
+                self.log_panel.add_message(f"Player moves {card.get('value', 2)} extra spaces.", player.color)
+                self.move_player(player, card.get('value', 2), move_type='dice')
+                return
+
             next_player_index = (self.current_player_index + 1) % len(self.players)
             next_player = next(p for p in self.players if p.turn_order == next_player_index)
             next_player.skip_next_turn = True
