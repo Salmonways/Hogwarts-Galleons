@@ -117,16 +117,28 @@ class Player:
             
         return stats_to_remove
 
-    def get_move_path(self, steps):
-        """Generate a list of space indices for the player to move through (counter-clockwise)."""
+    def move(self, steps=0, new_position=None, is_teleport=False):
+        """
+        Generate a path for movement.
+        - For dice rolls: provide 'steps'.
+        - For teleports: provide 'new_position' and 'is_teleport=True'.
+        Returns the path of indices.
+        """
         path = []
-        current_pos = self.position
         self.passed_start_this_move = False
-        
-        num_spaces = len(BOARD_SPACES)
+        self.is_teleport = is_teleport
 
+        if is_teleport:
+            # For teleports, the path is just the destination.
+            if new_position is not None:
+                self.position = new_position
+                path.append(new_position)
+            return path
+
+        # For dice rolls
+        current_pos = self.position
+        num_spaces = len(BOARD_SPACES)
         for _ in range(steps):
-            # Move counter-clockwise
             current_pos = (current_pos - 1 + num_spaces) % num_spaces
             path.append(current_pos)
             if current_pos == 0:
@@ -134,15 +146,6 @@ class Player:
         
         self.position = path[-1] if path else self.position
         return path
-
-    def move_to(self, position, no_pass_bonus=False):
-        """Teleport player to a specific space."""
-        self.position = position
-        self.passed_start_this_move = False # Teleporting never grants a pass bonus
-        if no_pass_bonus:
-            # This flag is specifically for cards like "Lost from Marauder's Map"
-            # to prevent the landing-on-start bonus.
-            self.buffs.append("no_start_bonus")
 
 
     def get_rent(self, space_data, is_doubled=False):

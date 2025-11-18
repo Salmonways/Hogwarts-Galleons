@@ -99,11 +99,11 @@ class Game:
     def load_assets(self):
         """Load all game assets."""
         try:
-            self.bg_image = pygame.image.load("assets/background.png").convert()
+            self.bg_image = pygame.image.load(resource_path("assets/background.png")).convert()
             self.bg_image = pygame.transform.scale(self.bg_image, (SCREEN_WIDTH, SCREEN_HEIGHT))
-            self.game_title_img = pygame.image.load("assets/GameTitle.png").convert_alpha()
+            self.game_title_img = pygame.image.load(resource_path("assets/GameTitle.png")).convert_alpha()
             self.game_title_img = pygame.transform.scale(self.game_title_img, (1000, 1000))
-            self.tutorial_img = pygame.image.load("assets/Tutorial.png").convert()
+            self.tutorial_img = pygame.image.load(resource_path("assets/Tutorial.png")).convert()
             self.tutorial_img = pygame.transform.scale(self.tutorial_img, (SCREEN_WIDTH * 0.8, SCREEN_HEIGHT * 0.8))
         except Exception as e:
             print(f"Error loading UI images: {e}")
@@ -116,7 +116,7 @@ class Game:
         for house in HOUSES:
             try:
                 icon_path = f"assets/house_icon/{house}Icon.png"
-                img = pygame.image.load(icon_path).convert_alpha()
+                img = pygame.image.load(resource_path(icon_path)).convert_alpha()
                 self.house_images[house] = pygame.transform.scale(img, (400, 400))
             except Exception as e:
                 print(f"Could not load house icon {icon_path}: {e}")
@@ -124,7 +124,7 @@ class Game:
 
         self.game_music_playlist = []
         try:
-            music_files = glob.glob(os.path.join("assets", "music", "*.mp3"))
+            music_files = glob.glob(os.path.join(resource_path("assets"), "music", "*.mp3"))
             self.game_music_playlist = [f for f in music_files if "theme1.mp3" not in os.path.basename(f)]
             if not self.game_music_playlist:
                 print("Warning: No game music files found in assets/music/ (excluding theme1.mp3)")
@@ -133,7 +133,7 @@ class Game:
 
     def play_menu_music(self):
         try:
-            pygame.mixer.music.load(os.path.join("assets", "music", "theme1.mp3"))
+            pygame.mixer.music.load(resource_path(os.path.join("assets", "music", "theme1.mp3")))
             pygame.mixer.music.play(-1)
         except Exception as e:
             print(f"Error playing theme1.mp3: {e}")
@@ -258,12 +258,12 @@ class Game:
         player = self.get_current_player()
 
         if animation_type == "DICE":
-            self.move_player(player, sum(self.dice_roll))
+            self.move_player(player, sum(self.dice_roll), is_teleport=False)
         elif animation_type == "TOKEN_MOVE":
             if player.passed_start_this_move:
                 self.handle_pass_start(player)
             else:
-                self.current_turn_state = "ROLLED"
+                self.land_on_space(player)
 
     def handle_popup_result(self, result):
         player = self.get_current_player()
@@ -788,13 +788,19 @@ class Game:
         self.active_animation = self.dice_animation
         self.current_turn_state = "ANIMATING"
 
-    def move_player(self, player, steps):
-        path = player.get_move_path(steps)
+    def move_player(self, player, steps, is_teleport=False):
+        path = player.move(steps=steps, is_teleport=is_teleport)
         player_token = next(t for t in self.player_tokens if t.player == player)
-        player_token.start_move(path)
         
-        self.active_animation = player_token
-        self.current_turn_state = "ANIMATING"
+        if is_teleport:
+            # For teleports, snap to the location
+            player_token.pixel_pos = pygame.Vector2(self.board.space_rects[player.position].center)
+            self.land_on_space(player)
+        else:
+            # For dice rolls, start the animation
+            player_token.start_move(path)
+            self.active_animation = player_token
+            self.current_turn_state = "ANIMATING"
 
     def get_subject_owner(self, space_index):
         for p in self.players:
@@ -805,23 +811,26 @@ class Game:
     def land_on_space(self, player):
         space = BOARD_SPACES[player.position]
         self.log_panel.add_message(f"{player.house_name} landed on {space['name']}", player.color)
+        
+        # This is the new logic for the Start Here cell
+        if space["type"] == "corner" and space["name"] == "Start Here!":
+            if player.is_teleport:
+                self.log_panel.add_message("...but gets no bonus from teleporting.", player.color)
+                self.current_turn_state = "END"
+            else: # Arrived via dice roll
+                self.log_panel.add_message(f"{player.house_name} gets a bonus for landing on Start!", player.color)
+                self.current_turn_state = "START_HERE_GAIN"
+                if not player.is_ai:
+                    self.stat_collect_popup.activate_mode("gain", 4)
+                    self.active_popup = self.stat_collect_popup
+            return # End the function here for this specific case
+
+        # Reset the teleport flag after checking the Start Here space
+        player.is_teleport = False
         self.current_turn_state = "ACTION"
 
         if space["type"] == "corner":
-            if space["name"] == "Start Here!":
-                self.log_panel.add_message(f"Buffs: {player.buffs}", COLOR_YELLOW) # Debug
-                if "no_start_bonus" in player.buffs:
-                    player.buffs.remove("no_start_bonus")
-                    self.log_panel.add_message("...but gets no bonus this time.", player.color)
-                    self.current_turn_state = "END"
-                else:
-                    self.log_panel.add_message(f"{player.house_name} gets a bonus for landing on Start!", player.color)
-                    self.current_turn_state = "START_HERE_GAIN"
-                    if not player.is_ai:
-                        self.stat_collect_popup.activate_mode("gain", 4)
-                        self.active_popup = self.stat_collect_popup
-            
-            elif space["name"] == "Haunted!":
+            if space["name"] == "Haunted!":
                 player.skip_next_turn = True
                 self.log_panel.add_message(f"{player.house_name} is Haunted! Skipping next turn.", player.color)
                 if not player.is_ai:
@@ -879,7 +888,7 @@ class Game:
         
         if self.selection_mode == "erised_mirror":
             self.log_panel.add_message(f"{player.house_name} teleported to {space_data['name']}!", player.color)
-            player.move_to(space_index)
+            player.move(new_position=space_index, is_teleport=True)
             player_token = next(t for t in self.player_tokens if t.player == player)
             player_token.pixel_pos = pygame.Vector2(self.board.space_rects[space_index].center)
             self.land_on_space(player) 
@@ -1060,7 +1069,7 @@ class Game:
             self.current_turn_state = "END"
 
         elif card_type == 'move_to':
-            player.move_to(card['value'], no_pass_bonus=card.get('no_pass_bonus', False))
+            player.move(new_position=card['value'], is_teleport=True)
             player_token = next(t for t in self.player_tokens if t.player == player)
             player_token.pixel_pos = pygame.Vector2(self.board.space_rects[player.position].center)
             self.log_panel.add_message(f"{player.house_name} moved to {BOARD_SPACES[card['value']]['name']}.", player.color)
@@ -1068,7 +1077,7 @@ class Game:
             return
 
         elif card_type == 'return_to_start':
-            player.move_to(0, no_pass_bonus=True)
+            player.move(new_position=0, is_teleport=True)
             self.log_panel.add_message(f"{player.house_name} returned to Start.", player.color)
             self.land_on_space(player)
             return
@@ -1294,7 +1303,8 @@ class Game:
     def run_ai_action(self, player):
         self.ai_action_timer = pygame.time.get_ticks() + self.ai_delay
         space = BOARD_SPACES[player.position]
-
+        
+        # --- Generic AI Ability Usage (can be specialized) ---
         if not player.ability_used:
             if player.house_name == "Gryffindor" and player.pass_start_count >= 2 and player.check_stats_multi(2):
                 stats_to_pay = player.get_random_stat(2)
@@ -1310,22 +1320,72 @@ class Game:
                  player.buffs.append("hufflepuff_rent_block")
                  self.log_panel.add_message("AI activated Unwavering Loyalty.", player.color)
 
+        # --- House-Specific Action Logic ---
+        
+        # Check if on an unowned subject space
         if space["type"] == "subject" and self.get_subject_owner(player.position) is None:
-            cost = space['cost'].copy()
-            use_ravenclaw = player.house_name == "Ravenclaw" and not player.ability_used and "W" in cost
-            if use_ravenclaw:
-                cost["W"] = max(0, cost["W"] - 1)
-
-            if player.check_stats(cost) and random.random() < 0.6:
-                if use_ravenclaw: player.ability_used = True
-                use_slytherin = player.house_name == "Slytherin" and not player.ability_used
-                if use_slytherin: player.ability_used = True
+            
+            # --- Ravenclaw Logic ---
+            if player.house_name == "Ravenclaw":
+                cost = space['cost'].copy()
+                # Check if ability can be used
+                if not player.ability_used and "W" in cost:
+                    cost["W"] = max(0, cost["W"] - 1)
                 
-                log_msg = player.master_subject(player.position, space, self.log_panel, use_ravenclaw, use_slytherin, cost)
-                self.log_panel.add_message(f"AI {log_msg}", player.color)
-                self.check_extra_turn(player)
-                return
+                # Ravenclaw only buys if it can afford it.
+                if player.check_stats(cost):
+                    use_ravenclaw = not player.ability_used and "W" in space['cost']
+                    log_msg = player.master_subject(player.position, space, self.log_panel, use_ravenclaw, False, cost)
+                    self.log_panel.add_message(f"AI {log_msg}", player.color)
+                    if use_ravenclaw: player.ability_used = True
+                    self.check_extra_turn(player)
+                    return
+                # If cannot afford, Ravenclaw will collect stats.
+                
+            # --- Slytherin Logic ---
+            elif player.house_name == "Slytherin":
+                # Prioritizes high VP subjects. Buys if VP is 8 or more and can afford it.
+                if space['vp'] >= 8 and player.check_stats(space['cost']):
+                    use_slytherin = not player.ability_used
+                    log_msg = player.master_subject(player.position, space, self.log_panel, False, use_slytherin, space['cost'])
+                    self.log_panel.add_message(f"AI {log_msg}", player.color)
+                    if use_slytherin: player.ability_used = True
+                    self.check_extra_turn(player)
+                    return
+                # If not a high VP subject, might collect stats instead (50% chance)
+                elif random.random() < 0.5:
+                    pass # Falls through to collect stats
+                # Otherwise, still buys if possible
+                elif player.check_stats(space['cost']):
+                    use_slytherin = not player.ability_used
+                    log_msg = player.master_subject(player.position, space, self.log_panel, False, use_slytherin, space['cost'])
+                    self.log_panel.add_message(f"AI {log_msg}", player.color)
+                    if use_slytherin: player.ability_used = True
+                    self.check_extra_turn(player)
+                    return
 
+            # --- Hufflepuff Logic ---
+            elif player.house_name == "Hufflepuff":
+                # Less aggressive, higher chance to collect stats (60% chance)
+                if random.random() < 0.6:
+                    pass # Falls through to collect stats
+                # Otherwise, will buy if it can
+                elif player.check_stats(space['cost']):
+                    log_msg = player.master_subject(player.position, space, self.log_panel, False, False, space['cost'])
+                    self.log_panel.add_message(f"AI {log_msg}", player.color)
+                    self.check_extra_turn(player)
+                    return
+            
+            # --- Default/Gryffindor Logic ---
+            else:
+                if player.check_stats(space['cost']) and random.random() < 0.7: # 70% chance to buy
+                    log_msg = player.master_subject(player.position, space, self.log_panel, False, False, space['cost'])
+                    self.log_panel.add_message(f"AI {log_msg}", player.color)
+                    self.check_extra_turn(player)
+                    return
+
+        # --- Default Action: Collect Stats ---
+        # This code is reached if no "buy" action was taken above.
         stats = {"Courage": 1, "Loyalty": 1, "Wisdom": 1}
         if "study_session" in player.buffs:
             player.buffs.remove("study_session")

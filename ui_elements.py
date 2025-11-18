@@ -580,10 +580,10 @@ class BonusCardPopup(Popup):
 
 class ChoiceBonusPopup(Popup):
     """A bonus card popup with two choices."""
-    def __init__(self, width=500, height=350):
+    def __init__(self, width=500, height=400):
         super().__init__("Bonus!", "", width, height)
-        self.choice1_btn = Button(self.x + 30, self.y + height - 120, 200, 70, "Choice 1", FONT_SMALL, COLOR_LIGHT_GREY, COLOR_GOLD)
-        self.choice2_btn = Button(self.x + width - 230, self.y + height - 120, 200, 70, "Choice 2", FONT_SMALL, COLOR_LIGHT_GREY, COLOR_GOLD)
+        self.choice1_btn = Button(self.x + 30, self.y + height - 140, self.width - 60, 60, "Choice 1", FONT_SMALL, COLOR_LIGHT_GREY, COLOR_GOLD)
+        self.choice2_btn = Button(self.x + 30, self.y + height - 70, self.width - 60, 60, "Choice 2", FONT_SMALL, COLOR_LIGHT_GREY, COLOR_GOLD)
 
     def activate(self, title, effect, choice1_text, choice2_text):
         super().activate(title, effect)
@@ -604,7 +604,7 @@ class ChoiceBonusPopup(Popup):
         title_rect = title_surf.get_rect(center=(self.rect.centerx, self.y + 40))
         surface.blit(title_surf, title_rect)
 
-        msg_rect = pygame.Rect(self.x + 20, self.y + 80, self.width - 40, self.height - 220)
+        msg_rect = pygame.Rect(self.x + 20, self.y + 80, self.width - 40, self.height - 240)
         draw_text_wrapped(surface, self.message, FONT_SMALL, COLOR_WHITE, msg_rect, center_align=True)
         
         self.choice1_btn.draw(surface, mouse_pos)
@@ -626,7 +626,7 @@ class ChoiceBonusPopup(Popup):
         
 class TargetPlayerPopup(Popup):
     """A bonus card popup to target other players."""
-    def __init__(self, width=500, height=400):
+    def __init__(self, width=500, height=450):
         super().__init__("Choose a Target", "", width, height)
         self.targets = []
         self.target_buttons = []
@@ -635,7 +635,7 @@ class TargetPlayerPopup(Popup):
         super().activate(title, effect)
         self.targets = targets
         self.target_buttons = []
-        y_pos = self.y + 200
+        y_pos = self.y + 180
         for p in self.targets:
             btn = Button(self.x + 50, y_pos, self.width - 100, 50, p.house_name, FONT_SMALL, p.color, COLOR_WHITE)
             self.target_buttons.append(btn)
@@ -971,7 +971,9 @@ class PlayerToken:
         self.pixel_pos = pygame.Vector2(self.space_rects[self.player.position].center)
         self.move_path = []
         self.target_pixel_pos = None
-        self.speed = 300
+        self.speed = 800  # Increased speed for quicker movement between cells
+        self.wait_timer = 0
+        self.wait_duration = 0.3 # 0.3 second pause
 
     def start_move(self, path):
         if not path:
@@ -979,6 +981,7 @@ class PlayerToken:
             return
         self.is_finished = False
         self.move_path = path
+        self.wait_timer = 0
         self._set_next_target()
 
     def _set_next_target(self):
@@ -989,20 +992,38 @@ class PlayerToken:
         
         next_space_index = self.move_path.pop(0)
         self.target_pixel_pos = pygame.Vector2(self.space_rects[next_space_index].center)
+        self.wait_timer = self.wait_duration
 
     def update(self, dt=None):
-        if self.is_finished or not self.target_pixel_pos:
+        if self.is_finished:
             return
 
         if dt is None:
             dt = 1/FPS
+
+        if self.wait_timer > 0:
+            self.wait_timer -= dt
+            if self.wait_timer <= 0 and not self.target_pixel_pos:
+                 self._set_next_target()
+            return
+
+        if not self.target_pixel_pos:
+            if not self.move_path:
+                self.is_finished = True
+            else:
+                self._set_next_target()
+            return
 
         direction = self.target_pixel_pos - self.pixel_pos
         distance = direction.length()
 
         if distance < self.speed * dt:
             self.pixel_pos = self.target_pixel_pos
-            self._set_next_target()
+            self.target_pixel_pos = None # Arrived at cell
+            if not self.move_path:
+                self.is_finished = True
+            else:
+                self.wait_timer = self.wait_duration # Start waiting
         else:
             self.pixel_pos += direction.normalize() * self.speed * dt
 
